@@ -42,7 +42,7 @@ Set `RELAY_ACTIVE_LOW` if your relay board switches on with a LOW signal. Share 
 ## Flash the ESP32
 
 1. Install the **Arduino IDE** and the **ESP32 board package** (Espressif). No extra libraries are needed.
-2. Open `vld3_esp32_host.ino`.
+2. Open `ESP32_RADAR.ino`.
 3. Select your ESP32-S3 board. If you connect through the board's native USB port, set *Tools → USB CDC On Boot: Enabled*.
 4. Edit `config.h` for your pins and options, then upload.
 
@@ -100,7 +100,7 @@ Send `hello` first, then any command (normally `ping`) at least every 6 seconds.
 ## Repository layout
 
 ```
-vld3_esp32_host.ino   ESP32 firmware
+ESP32_RADAR.ino       ESP32 firmware
 config.h              pins and options
 default_cfg.h         default radar config (copied to flash on first boot)
 vld3_app.py           Python desktop app
