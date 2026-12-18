@@ -71,7 +71,7 @@ python vld3_app.py --port COM5        # connect automatically
 
 Pages:
 
-- **Radar**: live view with human, non-human and unknown targets, detection / direction / angle tiles, a targets table, relay status, and radar control (Send config, Start, Stop, Reset).
+- **Radar**: live view with human, non-human and unknown targets, detection / direction / angle / speed (km/h) tiles, a targets table (with speed in km/h), relay status, and radar control (Send config, Start, Stop, Reset).
 - **Config**: load, edit, import, export, save and restore the default radar config. It can send the config to the radar right after saving.
 - **Device & log**: firmware build, chip, radar state, uptime, free memory, the ESP32 log, and a restart button.
 - **Flash firmware**: writes a compiled `.bin` to the ESP32 with esptool (in the Arduino IDE use *Sketch → Export Compiled Binary*; pick the `.ino.merged.bin`, address `0x0`). It disconnects first, shows progress and a log, and reconnects afterwards. If it cannot connect, hold BOOT, tap RESET, release BOOT and try again.

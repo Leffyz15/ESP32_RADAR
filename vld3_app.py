@@ -47,6 +47,11 @@ COL = {'Human': '#58a6ff', 'Non-Human': ORANGE, 'Unknown': PINK}
 CLS = {1: 'Human', -1: 'Non-Human', 0: 'Unknown'}
 FONT = 'Segoe UI'
 
+# speed (km/h)
+MS_TO_KMH = 3.6
+MIN_SPEED_MS = 0.15      # below this a target counts as standing still (radar noise)
+SPEED_SMOOTH = 0.5       # 0..1: higher = follows the radar faster, lower = steadier number
+
 
 # ----------------------------------------------------------------- protocol helpers
 def esc(s):
@@ -218,6 +223,7 @@ class App:
         self.hello_n = 0
         self.pending = {}
         self.last = None
+        self.spd = {}            # smoothed speed (m/s) per target id
         self.count_unk = False
         self.roads = [Road(1), Road(2)]
         self.sel = 1
@@ -232,6 +238,7 @@ class App:
         self.f_h2 = ctk.CTkFont(family=FONT, size=13, weight='bold')
         self.f_cap = ctk.CTkFont(family=FONT, size=11, weight='bold')
         self.f_big = ctk.CTkFont(family=FONT, size=22, weight='bold')
+        self.f_tile = ctk.CTkFont(family=FONT, size=18, weight='bold')
         self.f_txt = ctk.CTkFont(family=FONT, size=13)
         self.f_sm = ctk.CTkFont(family=FONT, size=11)
         self.f_mono = ctk.CTkFont(family='Consolas', size=12)
@@ -367,12 +374,12 @@ class App:
         stats = ctk.CTkFrame(left, fg_color=BG, corner_radius=0)
         stats.pack(fill='x', pady=(0, 10))
         self.tile = {}
-        for i, (k, cap) in enumerate((('det', 'DETECTION'), ('dir', 'DIRECTION'), ('ang', 'ANGLE'))):
+        for i, (k, cap) in enumerate((('det', 'DETECTION'), ('dir', 'DIRECTION'), ('ang', 'ANGLE'), ('spd', 'SPEED'))):
             stats.grid_columnconfigure(i, weight=1, uniform='s')
             f = self.card(stats)
-            f.grid(row=0, column=i, sticky='ew', padx=(0 if i == 0 else 5, 0 if i == 2 else 5))
+            f.grid(row=0, column=i, sticky='ew', padx=(0 if i == 0 else 5, 0 if i == 3 else 5))
             ctk.CTkLabel(f, text=cap, font=self.f_cap, text_color=MUT).pack(pady=(10, 0))
-            v = ctk.CTkLabel(f, text='-', font=self.f_big, text_color=TXT)
+            v = ctk.CTkLabel(f, text='-', font=self.f_tile, text_color=TXT)
             v.pack(pady=(0, 10))
             self.tile[k] = (f, v)
         self.set_tile_det(False, 'NO HUMAN')
@@ -413,11 +420,11 @@ class App:
         ts.configure('R.Treeview.Heading', background=CARD, foreground=MUT, relief='flat', font=(FONT, 9, 'bold'), borderwidth=0)
         ts.map('R.Treeview', background=[('selected', '#1f2a3a')])
         ts.map('R.Treeview.Heading', background=[('active', CARD)])
-        cols = ('id', 'x', 'y', 'dist', 'v', 'human', 'votes', 'cls')
-        heads = {'id': 'ID', 'x': 'X (m)', 'y': 'Y (m)', 'dist': 'Dist (m)', 'v': 'Speed (m/s)', 'human': 'Human %',
-                 'votes': 'Votes', 'cls': 'Class'}
+        cols = ('id', 'x', 'y', 'dist', 'kmh', 'v', 'human', 'votes', 'cls')
+        heads = {'id': 'ID', 'x': 'X (m)', 'y': 'Y (m)', 'dist': 'Dist (m)', 'kmh': 'Speed (km/h)', 'v': 'Radial (m/s)',
+                 'human': 'Human %', 'votes': 'Votes', 'cls': 'Class'}
         self.tree = ttk.Treeview(tc, columns=cols, show='headings', height=5, style='R.Treeview')
-        for c, w in zip(cols, (50, 70, 70, 80, 100, 90, 90, 110)):
+        for c, w in zip(cols, (45, 60, 60, 70, 95, 95, 80, 80, 120)):
             self.tree.heading(c, text=heads[c])
             self.tree.column(c, width=w, anchor='center')
         for k, c in COL.items():
@@ -929,6 +936,13 @@ class App:
     def in_any(self, t):
         return any(r.placed and point_in_poly(zone_quad(r), t['x'], t['y']) for r in self.roads)
 
+    def in_road(self, t):
+        return any(r.placed and point_in_poly(road_poly(r.a, r.b, r.w), t['x'], t['y']) for r in self.roads)
+
+    def speed_shown(self, t):
+        """Speed is only reported for a counted target (a person) that is on a road."""
+        return self.counts(t) and self.in_road(t)
+
     def zone_has_human(self, r):
         return bool(self.last) and r.placed and any(self.counts(t) and point_in_poly(zone_quad(r), t['x'], t['y']) for t in self.last['t'])
 
@@ -948,12 +962,15 @@ class App:
             self.set_tile_det(False, 'NO HUMAN')
             self.tile['dir'][1].configure(text='-')
             self.tile['ang'][1].configure(text='-')
+            self.tile['spd'][1].configure(text='-')
+            self.spd = {}
             self.info_lbl.configure(text='')
             self.render_relays(None)
             self.update_rows()
             self.draw()
             return
         self.count_unk = bool(d.get('cu'))
+        self.update_speeds(d)
         kind = {'running': 'ok', 'configuring': 'warn', 'error': 'bad', 'stopped': 'warn'}.get(d['state'], 'off')
         self.set_chip(self.state_lbl, 'radar: ' + d['state'], kind)
         hz = [t for t in d['t'] if self.counts(t) and self.in_any(t)]
@@ -980,16 +997,33 @@ class App:
             a = self.azimuth(n)
             ang = 'Center' if abs(a) < 5 else ('Left ' if a < 0 else 'Right ') + '%d\u00b0' % abs(a)
         self.tile['ang'][1].configure(text=ang)
+        sp = [t for t in d['t'] if self.speed_shown(t)]
+        self.tile['spd'][1].configure(text='%.1f km/h' % max(t['kmh'] for t in sp) if sp else '-')   # fastest person on a road
         self.info_lbl.configure(text='frame %s  \u00b7  %s points' % (d['f'], d['pts']))
         for t in d['t']:
             name = CLS[t['cls']]
             ph = '-' if t['ph'] < 0 else '%.0f' % (t['ph'] * 100)
             self.tree.insert('', 'end', tags=(name,), values=(
-                t['id'], '%.2f' % t['x'], '%.2f' % t['y'], '%.2f' % math.hypot(t['x'], t['y']), '%.2f' % t['vr'], ph,
+                t['id'], '%.2f' % t['x'], '%.2f' % t['y'], '%.2f' % math.hypot(t['x'], t['y']),
+                '%.1f' % t['kmh'] if self.speed_shown(t) else '-',
+                '%.2f' % t['vr'], ph,
                 '%+d (%d/5)' % (t['votes'], t['n']), name + (' \u2022 in zone' if self.in_any(t) else '')))
         self.render_relays(d)
         self.update_rows()
         self.draw()
+
+    def update_speeds(self, d):
+        """Ground speed of every target in km/h, from its x/y velocity, lightly smoothed per target id."""
+        seen = {}
+        for t in d['t']:
+            raw = math.hypot(t.get('vx', 0.0), t.get('vy', 0.0))
+            old = self.spd.get(t['id'])
+            v = raw if old is None else old + SPEED_SMOOTH * (raw - old)
+            if v < MIN_SPEED_MS:
+                v = 0.0                                    # standing still: no jitter on the display
+            seen[t['id']] = v
+            t['kmh'] = v * MS_TO_KMH
+        self.spd = seen
 
     def render_relays(self, d):
         for i in range(3):
@@ -1111,7 +1145,8 @@ class App:
                 col = COL[name]
                 c.create_oval(px - 13, py - 13, px + 13, py + 13, outline=col, width=1, dash=(2, 3))
                 c.create_oval(px - 7, py - 7, px + 7, py + 7, fill=col, outline='#ffffff' if self.in_any(t) else col, width=2)
-                c.create_text(px + 17, py - 1, text=str(t['id']), fill='#c9d1d9', anchor='w', font=(FONT, 9, 'bold'))
+                lbl = str(t['id']) + ('  %.0f km/h' % t['kmh'] if self.speed_shown(t) else '')
+                c.create_text(px + 17, py - 1, text=lbl, fill='#c9d1d9', anchor='w', font=(FONT, 9, 'bold'))
         if self.line:                                          # road being drawn
             a, b = self.line
             if math.hypot(b[0] - a[0], b[1] - a[1]) > 0.05:
