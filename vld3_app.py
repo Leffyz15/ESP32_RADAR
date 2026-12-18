@@ -594,8 +594,6 @@ class App:
         self.fw_stop = self.btn(br, 'Cancel', self.fw_cancel, 'danger', width=90)
         self.fw_stop.pack(side='left', padx=8)
         self.fw_stop.configure(state='disabled')
-        self.fw_inst = self.btn(br, 'Install / update esptool', self.fw_install, 'default', width=170)
-        self.fw_inst.pack(side='right')
         self.fw_bar = ctk.CTkProgressBar(c, progress_color=ACC, fg_color=BTN, height=10)
         self.fw_bar.set(0)
         self.fw_bar.pack(fill='x', padx=14, pady=(8, 2))
@@ -642,27 +640,17 @@ class App:
 
     def fw_busy(self, busy):
         self.fw_go.configure(state='disabled' if busy else 'normal')
-        self.fw_inst.configure(state='disabled' if busy else 'normal')
         self.fw_stop.configure(state='normal' if busy else 'disabled')
         if busy:
             self.conn_btn.configure(state='disabled')
         elif not (self.connected or self.connecting):
             self.conn_btn.configure(state='normal')
 
-    def fw_install(self):
-        if self.fw_proc:
-            return
-        if getattr(sys, 'frozen', False):
-            messagebox.showinfo('esptool', 'esptool is already built into this program.')
-            return
-        self.fw_note = ''
-        self.fw_run([[sys.executable, '-m', 'pip', 'install', '--upgrade', 'esptool']], flash=False)
-
     def fw_start(self):
         if self.fw_proc:
             return
         if not self.esptool_ok():
-            messagebox.showerror('Flash', 'esptool is not installed.\nPress "Install / update esptool" or run:\n\npip install esptool')
+            messagebox.showerror('Flash', 'esptool is not installed.\nInstall it with:\n\npip install esptool')
             return
         port = self.port_var.get().split(' - ')[0].strip()
         if not port:
