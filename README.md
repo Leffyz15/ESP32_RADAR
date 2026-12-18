@@ -104,6 +104,7 @@ ESP32_RADAR.ino       ESP32 firmware
 config.h              pins and options
 default_cfg.h         default radar config (copied to flash on first boot)
 vld3_app.py           Python desktop app
+LICENSE               MIT license
 ```
 
 ## Troubleshooting
@@ -114,4 +115,4 @@ vld3_app.py           Python desktop app
 
 ## License
 
-Add a license before publishing (for example MIT) and put it in a `LICENSE` file.
+MIT. See the `LICENSE` file.
