@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-V-LD3 Radar - desktop control app (USB cable, no Wi-Fi).
+DYNA-RADAR - desktop control app (USB cable, no Wi-Fi).
 
 Install:   pip install pyserial customtkinter
 Run:       python vld3_app.py            (or: python vld3_app.py --port COM5 --baud 460800)
 
-The baud rate must match HOST_BAUD in config.h (460800). For an ESP32-S3 using its native USB port
+The baud rate must match HOST_BAUD in config.h (460800). For a DYNA-RADAR board using its native USB port
 enable Tools > "USB CDC On Boot" in the Arduino IDE. Close the Arduino Serial Monitor first:
 only one program can use the COM port.
 """
@@ -54,6 +54,12 @@ SPEED_SMOOTH = 0.5       # 0..1: higher = follows the radar faster, lower = stea
 
 
 # ----------------------------------------------------------------- protocol helpers
+def resource_path(name):
+    """Path of a file shipped with the app: next to this script, or inside the exe when packaged."""
+    base = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, name)
+
+
 def esc(s):
     return s.replace('\\', '\\\\').replace('\r', '').replace('\n', '\\n')
 
@@ -212,10 +218,11 @@ def rnd(p):
 class App:
     def __init__(self, root, port=None, baud=DEFAULT_BAUD):
         self.root = root
-        root.title('V-LD3 Radar')
+        root.title('DYNA-RADAR')
         root.geometry('1380x860')
         root.minsize(1100, 700)
         root.configure(fg_color=BG)
+        root.after(300, self.set_icon)       # customtkinter sets its own icon after ~200 ms, so set ours after that
         self.set = self.load_settings()
         self.inbox = queue.Queue()
         self.link = Link(self.inbox)
@@ -256,6 +263,12 @@ class App:
             root.after(300, self.toggle_connect)
 
     # ------------------------------------------------------------- settings
+    def set_icon(self):
+        try:
+            self.root.iconbitmap(resource_path('icon.ico'))
+        except Exception:
+            pass                              # no icon file, or not Windows: keep the default
+
     def load_settings(self):
         try:
             with open(SETTINGS, 'r') as f:
@@ -302,7 +315,7 @@ class App:
         side = ctk.CTkFrame(r, width=200, corner_radius=0, fg_color=SIDE)
         side.grid(row=0, column=0, sticky='nsew')
         side.grid_propagate(False)
-        ctk.CTkLabel(side, text='V-LD3', font=self.f_h1, text_color=TXT).pack(anchor='w', padx=22, pady=(26, 0))
+        ctk.CTkLabel(side, text='DYNA-RADAR', font=self.f_h1, text_color=TXT).pack(anchor='w', padx=22, pady=(26, 0))
         ctk.CTkLabel(side, text='Radar control', font=self.f_sm, text_color=MUT).pack(anchor='w', padx=22, pady=(0, 24))
         self.nav = {}
         for key, label in (('radar', '\u25ce   Radar'), ('config', '\u2699   Config'), ('device', '\u25a4   Device & log'), ('flash', '\u26a1   Flash firmware')):
@@ -593,8 +606,14 @@ class App:
         self.fw_log.pack(fill='both', expand=True, padx=12, pady=(6, 12))
         self.root.after(100, self.fw_poll)
 
+    def esptool_cmd(self):
+        """Command that runs esptool: the python module normally, or this program itself (--esptool) when packaged as an exe."""
+        if getattr(sys, 'frozen', False):
+            return [sys.executable, '--esptool']
+        return [sys.executable, '-m', 'esptool']
+
     def esptool_ok(self):
-        return importlib.util.find_spec('esptool') is not None
+        return getattr(sys, 'frozen', False) or importlib.util.find_spec('esptool') is not None
 
     def fw_browse(self):
         f = filedialog.askopenfilename(filetypes=[('Firmware binary', '*.bin'), ('All files', '*.*')])
@@ -633,6 +652,9 @@ class App:
     def fw_install(self):
         if self.fw_proc:
             return
+        if getattr(sys, 'frozen', False):
+            messagebox.showinfo('esptool', 'esptool is already built into this program.')
+            return
         self.fw_note = ''
         self.fw_run([[sys.executable, '-m', 'pip', 'install', '--upgrade', 'esptool']], flash=False)
 
@@ -647,7 +669,7 @@ class App:
             messagebox.showerror('Flash', 'Select the COM port at the top first.')
             return
         path, addr = self.fw_path.get().strip(), self.fw_addr.get().strip()
-        base = [sys.executable, '-m', 'esptool', '--chip', 'auto', '--port', port, '--baud', self.fw_baud.get()]
+        base = self.esptool_cmd() + ['--chip', 'auto', '--port', port, '--baud', self.fw_baud.get()]
         if not os.path.isfile(path):
             messagebox.showerror('Flash', 'Choose a firmware .bin file first.')
             return
@@ -1694,7 +1716,18 @@ class App:
 
 
 def main():
-    ap = argparse.ArgumentParser(description='V-LD3 radar desktop app (USB cable)')
+    if len(sys.argv) > 1 and sys.argv[1] == '--esptool':      # used by the Flash page when this program is a packaged exe
+        for name, fd in (('stdout', 1), ('stderr', 2)):
+            if getattr(sys, name) is None:                    # windowed exe has no console: use the pipe the app gave us
+                try:
+                    setattr(sys, name, open(fd, 'w', encoding='utf-8', errors='replace', closefd=False))
+                except OSError:
+                    setattr(sys, name, open(os.devnull, 'w'))
+        import esptool
+        sys.argv = ['esptool'] + sys.argv[2:]
+        esptool._main()
+        return
+    ap = argparse.ArgumentParser(description='DYNA-RADAR desktop app (USB cable)')
     ap.add_argument('--port', help='serial port, e.g. COM5 (connects automatically)')
     ap.add_argument('--baud', type=int, default=DEFAULT_BAUD)
     a = ap.parse_args()

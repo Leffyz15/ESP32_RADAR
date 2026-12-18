@@ -1,9 +1,9 @@
-# V-LD3 Radar Host for ESP32-S3
+# DYNA-RADAR Host
 
-An ESP32-S3 host for a **V-LD3 60 GHz radar**, controlled from a **Python desktop app over a USB cable**. There is no Wi-Fi and no web server.
+**DYNA-RADAR** is a 60 GHz radar host, controlled from a **Python desktop app over a USB cable**. There is no Wi-Fi and no web server.
 
 ```
-V-LD3 radar --UART--> ESP32-S3 --USB cable--> Python desktop app (vld3_app.py)
+DYNA-RADAR sensor --UART--> DYNA-RADAR host --USB cable--> Python desktop app (vld3_app.py)
 ```
 
 The ESP32 configures the radar, parses its data, classifies targets as human or not, applies the detection zones and drives three relays. The app shows the live view, edits the zones and the radar config, and shows the device log.
@@ -24,8 +24,8 @@ The ESP32 configures the radar, parses its data, classifies targets as human or 
 
 | Part | Notes |
 |---|---|
-| ESP32-S3 board | Target: `esp32:esp32:esp32s3` |
-| V-LD3 radar | UART, 115200 baud at boot, 1250000 baud while running |
+| DYNA-RADAR board | Target: `esp32:esp32:esp32s3` |
+| DYNA-RADAR sensor | UART, 115200 baud at boot, 1250000 baud while running |
 | Relay module (optional) | 3 channels |
 
 Default pins (`config.h`, **check them against your board**; many S3-CAM pins are used by the camera):
@@ -43,7 +43,7 @@ Set `RELAY_ACTIVE_LOW` if your relay board switches on with a LOW signal. Share 
 
 1. Install the **Arduino IDE** and the **ESP32 board package** (Espressif). No extra libraries are needed.
 2. Open `ESP32_RADAR.ino`.
-3. Select your ESP32-S3 board. If you connect through the board's native USB port, set *Tools → USB CDC On Boot: Enabled*.
+3. Select your DYNA-RADAR board (in the Arduino IDE this is the ESP32-S3 target). If you connect through the board's native USB port, set *Tools → USB CDC On Boot: Enabled*.
 4. Edit `config.h` for your pins and options, then upload.
 
 ### Main settings (`config.h`)
@@ -80,6 +80,10 @@ The top bar has separate **Connect** and **Disconnect** buttons for the COM port
 
 To draw a road: press *Draw road* and drag one line on the radar view. A road with its zone appears. Use *+ Add* for the second road beside it. Drag the road to move it, the blue handles to change length and width, and the white squares to resize the zone.
 
+### Build a Windows .exe
+
+Double-click `build_exe.bat` (needs Python installed). It installs PyInstaller and the app's packages, then writes `dist\DYNA-RADAR.exe`: one file that runs without Python, including the Flash page (esptool is built in). The `build` and `dist` folders are ignored by git.
+
 ### Serial protocol
 
 Line based, so you can write your own client.
@@ -104,6 +108,8 @@ ESP32_RADAR.ino       ESP32 firmware
 config.h              pins and options
 default_cfg.h         default radar config (copied to flash on first boot)
 vld3_app.py           Python desktop app
+build_exe.bat         builds the Windows .exe of the app
+make_icon.py          draws icon.ico (the app / exe icon; build_exe.bat runs it)
 LICENSE               MIT license
 ```
 
