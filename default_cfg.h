@@ -5,10 +5,11 @@
 const char DEFAULT_CFG[] PROGMEM = R"cfg(% ***************************************************************
 % DYNA-RADAR Tracking with classifier and 3D output
 % ***************************************************************
-% fstart: 59GHz, fstop: 61.1GHz, bandwidth: 1.536GHz
-% max. unambiguous range: 9.993m
+% LONG RANGE TEST: chirp slope lowered from 75 to 37.5 MHz/us (was 9.993m max range, 0.098m resolution)
+% fstart: 59GHz, bandwidth: ~0.768GHz (256 samples @ 12.5MHz)
+% max. unambiguous range: ~20m (estimated, not verified)
 % max. unambiguous velocity: 3.123m/s
-% range resolution: 0.098m, velocity resolution: 0.195m/s
+% range resolution: ~0.195m (estimated), velocity resolution: 0.195m/s
 % range bins: 128, doppler bins: 32
 % azimuth bins: 16, elevation bins: 16
 % FCC frame on time: 12.8ms, frame rate: 150ms
@@ -16,7 +17,7 @@ const char DEFAULT_CFG[] PROGMEM = R"cfg(% *************************************
 sensorStop 0
 channelCfg 7 3 0
 chirpComnCfg 8 0 0 256 4 28 0
-chirpTimingCfg 6 38 0 75 59
+chirpTimingCfg 6 38 0 37.5 59
 frameCfg 2 0 400 32 150 0
 antGeometryCfg 1 0 0 1 1 2 1 1 0 2 1 3 2.5 2.5
 guiMonitor 2 3 0 0 0 1 1 0 1 1 1
@@ -30,7 +31,7 @@ adcLogging 0
 lowPowerCfg 1
 factoryCalibCfg 0 1 40 0 0x1ff000
 boundaryBox -10 10 0 20 -0.5 3
-sensorPosition 0 0 1.9 0 0
+sensorPosition 0 0 2.0 0 0
 staticBoundaryBox -9 9 0.5 20 0 3
 gatingParam 3 2 2 2 4
 stateParam 3 3 12 50 5 200
