@@ -318,12 +318,12 @@ class App:
         ctk.CTkLabel(side, text='DYNA-RADAR', font=self.f_h1, text_color=TXT).pack(anchor='w', padx=22, pady=(26, 0))
         ctk.CTkLabel(side, text='Radar control', font=self.f_sm, text_color=MUT).pack(anchor='w', padx=22, pady=(0, 24))
         self.nav = {}
-        for key, label in (('radar', '\u25ce   Radar'), ('config', '\u2699   Config'), ('device', '\u25a4   Device & log'), ('flash', '\u26a1   Flash firmware')):
+        for key, label in (('radar', '\u25ce   Radar'), ('config', '\u2699   Config'), ('device', '\u25a4   Device & log'), ('flash', '\u26a1   Flash firmware'), ('wifi', '\u25c9   Wi-Fi')):
             b = ctk.CTkButton(side, text=label, anchor='w', height=40, corner_radius=8, fg_color='transparent',
                               hover_color=BTN, text_color=MUT, font=self.f_txt, command=lambda k=key: self.show(k))
             b.pack(fill='x', padx=12, pady=2)
             self.nav[key] = b
-        ctk.CTkLabel(side, text='USB serial link\nNo Wi-Fi needed', font=self.f_sm, text_color='#484f58', justify='left').pack(
+        ctk.CTkLabel(side, text='USB serial link', font=self.f_sm, text_color='#484f58', justify='left').pack(
             side='bottom', anchor='w', padx=22, pady=18)
 
         main = ctk.CTkFrame(r, fg_color=BG, corner_radius=0)
@@ -361,12 +361,13 @@ class App:
         self.pages = {}
         host = ctk.CTkFrame(main, fg_color=BG, corner_radius=0)
         host.grid(row=1, column=0, sticky='nsew', padx=16, pady=(0, 14))
-        for k in ('radar', 'config', 'device', 'flash'):
+        for k in ('radar', 'config', 'device', 'flash', 'wifi'):
             self.pages[k] = ctk.CTkFrame(host, fg_color=BG, corner_radius=0)
         self.build_radar(self.pages['radar'])
         self.build_cfg(self.pages['config'])
         self.build_dev(self.pages['device'])
         self.build_flash(self.pages['flash'])
+        self.build_wifi(self.pages['wifi'])
         self.show('radar')
 
     def show(self, key):
@@ -513,8 +514,6 @@ class App:
         self.btn(g2, 'Send config', lambda: self.req('apply'), 'primary', width=10).grid(row=0, column=0, sticky='ew', padx=(0, 3), pady=3)
         self.btn(g2, 'Reset radar', lambda: self.req('reset', err=lambda m: messagebox.showwarning('Reset', m)), 'default',
                  width=10).grid(row=0, column=1, sticky='ew', padx=(3, 0), pady=3)
-        self.btn(g2, '\u25b6  Start', lambda: self.req('start'), 'default', width=10).grid(row=1, column=0, sticky='ew', padx=(0, 3), pady=3)
-        self.btn(g2, '\u25a0  Stop', lambda: self.req('stop'), 'default', width=10).grid(row=1, column=1, sticky='ew', padx=(3, 0), pady=3)
         self.update_buttons()
         self.refresh_hint()
 
@@ -556,6 +555,67 @@ class App:
         self.log_t = ctk.CTkTextbox(c, font=self.f_mono, fg_color=CARD2, text_color='#9fb3c8', border_width=1,
                                     border_color=LINE, corner_radius=8, state='disabled')
         self.log_t.pack(fill='both', expand=True, padx=12, pady=(4, 12))
+
+    # ------------------------------------------------------------- Wi-Fi page
+    def build_wifi(self, page):
+        def entry(parent, label, secret=False):
+            ctk.CTkLabel(parent, text=label, font=self.f_sm, text_color=MUT).pack(anchor='w', padx=14)
+            e = ctk.CTkEntry(parent, height=32, width=360, font=self.f_txt, fg_color=CARD2, border_color=LINE,
+                             show='*' if secret else '')
+            e.pack(anchor='w', padx=14, pady=(0, 8))
+            return e
+
+        a = self.card(page, 'Access point (the ESP32\'s own network)')
+        a.pack(fill='x', pady=(0, 10))
+        self.ap_info = ctk.CTkLabel(a, text='Not connected', font=self.f_txt, text_color=TXT)
+        self.ap_info.pack(anchor='w', padx=14, pady=(0, 8))
+        self.ap_name = entry(a, 'Network name')
+        self.ap_pass = entry(a, 'New password (8 to 63 characters)', True)
+        self.btn(a, 'Save access point', lambda: self.wifi_save('wifi.ap', self.ap_name, self.ap_pass), 'primary',
+                 width=160).pack(anchor='w', padx=14, pady=(2, 12))
+
+        s = self.card(page, 'Router (2.4 GHz)')
+        s.pack(fill='x')
+        self.sta_info = ctk.CTkLabel(s, text='-', font=self.f_txt, text_color=TXT)
+        self.sta_info.pack(anchor='w', padx=14, pady=(0, 8))
+        ctk.CTkLabel(s, text='Network name', font=self.f_sm, text_color=MUT).pack(anchor='w', padx=14)
+        self.sta_name = ctk.CTkComboBox(s, width=360, height=32, font=self.f_txt, values=[''], fg_color=CARD2,
+                                        border_color=LINE, button_color=BTN)
+        self.sta_name.set('')
+        self.sta_name.pack(anchor='w', padx=14, pady=(0, 8))
+        self.sta_pass = entry(s, 'Password', True)
+        row = ctk.CTkFrame(s, fg_color='transparent')
+        row.pack(anchor='w', padx=14, pady=(2, 8))
+        self.btn(row, 'Connect to router', lambda: self.wifi_save('wifi.sta', self.sta_name, self.sta_pass), 'primary',
+                 width=160).pack(side='left', padx=(0, 6))
+        self.btn(row, 'Scan networks', lambda: self.req('wifi.scan', cb=lambda _: self.wifi_msg.configure(text='Scanning...')),
+                 width=130).pack(side='left', padx=(0, 6))
+        self.btn(row, 'Forget router', lambda: self.req('wifi.forget', cb=lambda m: self.wifi_msg.configure(text=m)), 'danger',
+                 width=130).pack(side='left')
+        self.wifi_msg = ctk.CTkLabel(s, text='', font=self.f_sm, text_color=MUT)
+        self.wifi_msg.pack(anchor='w', padx=14, pady=(0, 10))
+
+    def wifi_save(self, cmd, name, password):
+        if not self.connected:
+            messagebox.showwarning('Wi-Fi', 'Connect to the ESP32 over USB first.')
+            return
+        self.req(cmd, name.get() + '\n' + password.get(), cb=lambda m: self.wifi_msg.configure(text=m),
+                 err=lambda m: messagebox.showerror('Wi-Fi', m))
+
+    def wifi_load(self, fill=False):
+        def got(p):
+            w = json.loads(p)
+            self.ap_info.configure(text='"%s"  at  http://%s' % (w['ap'], w['apip']))
+            if w['up']:
+                text = 'Connected to %s  at  http://%s  (%d dBm)' % (w['sta'], w['ip'], w['rssi'])
+            else:
+                text = 'Not connected to %s. Retrying.' % w['sta'] if w['sta'] else 'No router set up.'
+            self.sta_info.configure(text=text)
+            if fill:
+                self.ap_name.delete(0, 'end')
+                self.ap_name.insert(0, w['ap'])
+                self.sta_name.set(w['sta'])
+        self.req('wifi.get', cb=got)
 
     # ------------------------------------------------------------- connection
     # ------------------------------------------------------------- flash page (esptool)
@@ -836,6 +896,7 @@ class App:
             pass
         self.req('zones.get', cb=self.on_zones)
         self.req('status', cb=self.on_status)
+        self.wifi_load(fill=True)
         self.cfg_load()
 
     def disconnect(self):
@@ -882,6 +943,7 @@ class App:
     def status_tick(self):
         if self.connected:
             self.req('status', cb=self.on_status)
+            self.wifi_load()
         self.root.after(3000, self.status_tick)
 
     # ------------------------------------------------------------- incoming data
@@ -896,6 +958,10 @@ class App:
                     break
                 if val.startswith('F '):
                     frame = val[2:]                       # only the newest frame is drawn
+                elif val.startswith('S '):                # Wi-Fi scan result
+                    names = [n for n in json.loads(val[2:]) if n]
+                    self.sta_name.configure(values=names or [''])
+                    self.wifi_msg.configure(text='%d networks found. Pick one from the list.' % len(names))
                 elif val.startswith('L '):
                     self.log(val[2:])
                 elif val.startswith('@'):

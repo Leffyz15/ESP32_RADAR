@@ -6,6 +6,12 @@
 // A board using its native USB port (USB CDC On Boot: Enabled) ignores the speed.
 #define HOST_BAUD         460800
 
+// ---------------- Wi-Fi and web page ----------------
+// The access point turns off while the router is connected. Name and password can be changed on the web page.
+#define AP_SSID        "DYNA-RADAR"
+#define AP_PASS        "radar1234"    // first-boot password, 8 characters or more: change it
+#define MDNS_NAME      "V-LD3"        // http://V-LD3.local on the router network
+
 // ---------------- Radar UART ----------------
 // CHECK THESE AGAINST YOUR BOARD. Many pins of the ESP32-S3-CAM are used
 // by the camera. GPIO 1 and 2 are free on most boards, but verify.
@@ -34,5 +40,5 @@
 // ---------------- Detection tuning ----------------
 #define FAST_FRAME_MS      0       // 0 = send the config file exactly as it is (frame period from the file, 150 ms)
                                    // e.g. 100 = frame every 100 ms. The radar may refuse a period that is too short
-#define VOTES_NEEDED       4       // classifier votes needed to call a target Human, 1 to 5
-#define COUNT_UNCLASSIFIED false   // true = a tracked target the radar has not classified yet also counts
+#define VOTES_NEEDED       2       // classifier votes needed to call a target Human, 1 to 5
+#define COUNT_UNCLASSIFIED true    // true = a tracked target the radar has not classified yet also counts

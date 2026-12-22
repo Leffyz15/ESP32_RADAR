@@ -1,0 +1,96 @@
+#pragma once
+// The web page served by web.h (same layout as vld3_app.py). Self-contained: no internet needed.
+const char WEB_PAGE[] PROGMEM = R"html(<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>DYNA-RADAR</title><style>
+:root{color-scheme:dark}*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;display:flex;min-height:100vh;background:#0d1117;color:#e6edf3;font:13px 'Segoe UI',system-ui,sans-serif}
+nav{width:200px;flex:none;background:#010409;padding:20px 12px}h1{font-size:22px;margin:0 8px 20px}
+button,input,textarea{font:inherit;color:inherit;background:#21262d;border:1px solid #30363d;border-radius:8px;padding:8px 12px}
+nav button{display:block;width:100%;text-align:left;border:0;background:none;color:#8b949e}nav button.on{background:#1f2a3a;color:#e6edf3}
+.p{background:#2f81f7}.bad{background:#3d1418;color:#ff7b72}main{flex:1;min-width:0;padding:14px}
+.c{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:12px;margin-bottom:10px}h2{font-size:11px;color:#8b949e;text-transform:uppercase;margin:0 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:10px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.tiles .c{text-align:center}.tiles b{font-size:18px}
+canvas{width:100%;background:#0a0e14;border-radius:8px}table{width:100%;border-collapse:collapse;text-align:center}td,th{padding:4px}.x{overflow-x:auto}
+input:not([type=checkbox]){display:block;width:100%;max-width:360px;margin:2px 0 8px;background:#0d1117}
+textarea,pre{width:100%;height:60vh;background:#0d1117;font:12px Consolas,monospace;overflow:auto}pre{white-space:pre-wrap}
+@media(max-width:900px){body{display:block}nav{width:auto;display:flex;flex-wrap:wrap;padding:6px}h1{width:100%;margin:6px}nav button{width:auto}.grid{grid-template-columns:1fr}.tiles{grid-template-columns:1fr 1fr}}
+</style></head><body>
+<nav><h1>DYNA-RADAR</h1><button data-p="radar" class="on">◎ Radar</button><button data-p="config">⚙ Config</button><button data-p="device">▤ Device &amp; log</button><button data-p="wifi">◉ Wi-Fi</button></nav>
+<main><div class="c row"><span id="conn">connecting…</span> | <span id="state">radar: -</span> <span id="fault" class="bad"></span> <span id="msg" role="status"></span></div>
+<section id="radar"><div class="grid"><div>
+<div class="tiles"><div class="c"><h2>Detection</h2><b id="det">NO HUMAN</b></div><div class="c"><h2>Direction</h2><b id="dir">-</b></div><div class="c"><h2>Angle</h2><b id="ang">-</b></div><div class="c"><h2>Speed</h2><b id="spd">-</b></div></div>
+<div class="c"><canvas id="cv" width="900" height="520"></canvas><div class="row">
+<label><input type="checkbox" id="v1" checked> Human</label><label><input type="checkbox" id="v-1" checked> Non-Human</label><label><input type="checkbox" id="v0" checked> Unknown</label>
+<span id="info"></span><button id="fit">Fit</button><button id="zo">−</button><button id="zi">+</button></div></div>
+<div class="c x"><h2>Targets</h2><table><thead><tr><th>ID<th>X (m)<th>Y (m)<th>Dist (m)<th>Speed (km/h)<th>Radial (m/s)<th>Human %<th>Votes<th>Class</tr></thead><tbody id="tb"></tbody></table></div></div>
+<div><div class="c"><h2>Roads &amp; zones</h2><div id="zs"></div></div><div class="c"><h2>Relays</h2><div id="rl">-</div></div>
+<div class="c"><h2>Radar control</h2><div class="row"><button class="p" data-c="apply">Send config</button><button data-c="reset">Reset radar</button><button data-c="start">▶ Start</button><button data-c="stop">■ Stop</button></div></div></div></div></section>
+<section id="config" class="c" hidden><h2>Radar config file (stored on the ESP32)</h2><div class="row">
+<button id="cl">Load from ESP32</button><button id="ci">Import file…</button><button id="ce">Export file…</button><button id="cd">Restore default</button><label><input type="checkbox" id="ca" checked> Send to radar after saving</label><button class="p" id="cs">Save to ESP32</button></div>
+<input type="file" id="cf" accept=".cfg,.txt" hidden><textarea id="cfg" wrap="off" spellcheck="false"></textarea></section>
+<section id="device" class="c" hidden><h2>Device</h2><div id="kv"></div><p><button data-c="restart">Restart ESP32</button></p><h2>Log</h2><pre id="log"></pre></section>
+<section id="wifi" hidden><div class="c"><h2>Access point</h2><p id="api"></p><label>Network name<input id="an" maxlength="32"></label><label>New password (8 to 63 characters)<input id="ap" type="password" maxlength="63"></label><button class="p" id="as">Save access point</button></div>
+<div class="c"><h2>Router (2.4 GHz)</h2><p id="sti"></p><label>Network name<input id="sn" list="nets" maxlength="32"></label><datalist id="nets"></datalist><label>Password<input id="sp" type="password" maxlength="63"></label>
+<div class="row"><button class="p" id="ss">Connect to router</button><button id="scan">Scan networks</button><button class="bad" id="forget">Forget router</button></div></div></section></main>
+<script>
+const $=i=>document.getElementById(i),N={1:'Human','-1':'Non-Human',0:'Unknown'},C={1:'#58a6ff','-1':'#f0883e',0:'#db61a2'};
+let ws,id=0,wait={},Z={zones:[],roads:[],flip:false},last=null,spd={},zoom=1,bi={};
+const esc=s=>s.replace(/\\/g,'\\\\').replace(/\r/g,'').replace(/\n/g,'\\n'),unesc=s=>s.replace(/\\([\\n])/g,(m,c)=>c=='n'?'\n':c);
+const say=t=>$('msg').textContent=t;
+function send(c,a,cb){if(!ws||ws.readyState!=1)return;wait[++id]=cb;ws.send(id+' '+c+(a?' '+esc(a):''))}
+function inPoly(p,x,y){let n=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[a,b]=p[i],[c,d]=p[j];if((b>y)!=(d>y)&&x<(c-a)*(y-b)/(d-b)+a)n=!n}return n}
+function roadPoly(v){const[ax,ay,bx,by,w]=v,l=Math.hypot(bx-ax,by-ay)||1,x=-(by-ay)/l*w/2,y=(bx-ax)/l*w/2;return[[ax+x,ay+y],[bx+x,by+y],[bx-x,by-y],[ax-x,ay-y]]}
+const counts=t=>last.cu?t.cls!=-1:t.cls==1,inZone=t=>Z.zones.some(z=>inPoly(z.p,t.x,t.y)),onRoad=t=>counts(t)&&Z.roads.some(r=>inPoly(roadPoly(r.v),t.x,t.y));
+function wifi(fill){send('wifi.get','',(ok,s)=>{const w=JSON.parse(s);$('api').textContent='"'+w.ap+'" at http://'+w.apip;
+$('sti').textContent=w.up?'Connected to '+w.sta+' at http://'+w.ip+' ('+w.rssi+' dBm)':w.sta?'Not connected to '+w.sta+'. Retrying.':'No router set up.';
+if(fill){$('an').value=w.ap;$('sn').value=w.sta}})}
+function poll(){send('zones.get','',(ok,s)=>{Z=JSON.parse(s);draw()});send('status','',(ok,s)=>{const d=JSON.parse(s),m=d.uptime/60|0;
+$('kv').innerText=['Firmware build: '+(bi.build||'-'),'Chip: '+(bi.chip||'-'),'Radar state: '+d.state,'Radar baud: '+d.baud,'Frames received: '+d.frames,'Uptime: '+(m/60|0)+' h '+m%60+' min','Free heap: '+(d.heap>>10)+' kB'].join('\n')});wifi()}
+function load(){send('cfg.get','',(ok,s)=>{if(ok){$('cfg').value=s;say('Config loaded')}else say(s)})}
+function connect(){ws=new WebSocket('ws://'+location.host+'/ws');
+ws.onopen=()=>{$('conn').textContent='connected';send('hello','',(ok,s)=>{bi=JSON.parse(s);poll()});wifi(true);load()};
+ws.onclose=()=>{$('conn').textContent='offline, reconnecting…';last=null;$('det').textContent='NO DATA';draw();setTimeout(connect,2000)};
+ws.onmessage=e=>{const m=e.data,t=m.slice(2);
+if(m[0]=='F')frame(JSON.parse(t));
+else if(m[0]=='L'){const l=$('log');l.textContent=(l.textContent+t+'\n').split('\n').slice(-500).join('\n')}
+else if(m[0]=='S'){$('nets').replaceChildren(...JSON.parse(t).map(n=>new Option(n)));say('Scan done. Pick a network in the name box.')}
+else{const p=m.trim().split(' '),n=p[0].slice(1),f=wait[n];delete wait[n];if(f)f(p[1]=='ok',unesc(p.slice(2).join(' ')))}}}
+function frame(d){last=d;const s={};
+d.t.forEach(t=>{const raw=Math.hypot(t.vx,t.vy),o=spd[t.id];let v=o===undefined?raw:o+.5*(raw-o);if(v<.15)v=0;s[t.id]=v;t.kmh=v*3.6});spd=s;
+const h=d.t.filter(t=>counts(t)&&inZone(t)),az=t=>Math.atan2(Z.flip?-t.x:t.x,t.y)*180/Math.PI;
+$('state').textContent='radar: '+d.state;$('fault').textContent=d.fault?'FAULT: '+d.why:'';
+$('det').textContent=h.length?'HUMAN DETECTED':d.age>2000&&d.state=='running'?'NO DATA':'NO HUMAN';$('det').style.color=h.length?'#3fb950':'';
+const up=h.some(t=>t.vy>.1),dn=h.some(t=>t.vy<-.1);$('dir').textContent=!h.length?'-':up&&dn?'Both':up?'Moving away':dn?'Approaching':'Still';
+let a='-';if(h.length){if(h.some(t=>az(t)<0)&&h.some(t=>az(t)>=0))a='Left + Right';else{const v=az(h.reduce((p,q)=>Math.hypot(p.x,p.y)<Math.hypot(q.x,q.y)?p:q));a=Math.abs(v)<5?'Center':(v<0?'Left ':'Right ')+Math.trunc(Math.abs(v))+'°'}}$('ang').textContent=a;
+const sp=d.t.filter(onRoad);$('spd').textContent=sp.length?Math.max(...sp.map(t=>t.kmh)).toFixed(1)+' km/h':'-';
+$('info').textContent='frame '+d.f+', '+d.pts+' points';
+$('tb').innerHTML=d.t.map(t=>'<tr style="color:'+C[t.cls]+'"><td>'+[t.id,t.x.toFixed(2),t.y.toFixed(2),Math.hypot(t.x,t.y).toFixed(2),onRoad(t)?t.kmh.toFixed(1):'-',t.vr.toFixed(2),t.ph<0?'-':Math.round(t.ph*100),t.votes+' ('+t.n+'/5)',N[t.cls]+(inZone(t)?' • in zone':'')].join('<td>')).join('');
+$('rl').innerText=['Relay 1 · Zone 1: '+(d.rl[0]?'ON':'OFF'),'Relay 2 · Zone 2: '+(d.rl[1]?'ON':'OFF'),'Relay 3 · Fault: '+(d.rl[2]?'OK':'FAULT')].join('\n');draw()}
+function draw(){const g=$('cv').getContext('2d'),k=25*zoom,cx=450,cy=500,X=x=>cx+(Z.flip?-x:x)*k,Y=y=>cy-y*k;
+const poly=(p,fill,line)=>{g.beginPath();p.forEach(q=>g.lineTo(X(q[0]),Y(q[1])));g.closePath();g.fillStyle=fill;g.fill();g.strokeStyle=line;g.lineWidth=2;g.stroke()};
+const text=(s,x,y,c)=>{g.fillStyle=c;g.fillText(s,x,y)};g.clearRect(0,0,900,520);g.font='14px sans-serif';g.lineWidth=1;g.strokeStyle='#1c2430';
+const step=[1,2,5,10,20].find(v=>v*k>=60)||20;
+for(let r=step;r<=50;r+=step){g.beginPath();g.arc(cx,cy,r*k,Math.PI,0);g.stroke();text(r+' m',cx+6,cy-r*k-3,'#4d5a6b')}
+for(let a=-90;a<=90;a+=30){const q=a*Math.PI/180;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+50*k*Math.sin(q),cy-50*k*Math.cos(q));g.stroke();text((Z.flip?-a:a)+'°',cx+20.8*k*Math.sin(q),cy-20.8*k*Math.cos(q),'#4d5a6b')}
+Z.roads.forEach(r=>poly(roadPoly(r.v),'#111c2b','#3d4b5e'));
+let zs='';Z.zones.forEach((z,i)=>{if(!z.p.length)return;const on=last&&last.z[i];poly(z.p,on?'#3d3410':'#12281c',on?'#e3b341':'#2c6b44');
+text('ZONE '+z.id,X(z.p.reduce((s,p)=>s+p[0],0)/z.p.length)-24,Y(z.p.reduce((s,p)=>s+p[1],0)/z.p.length),'#4f9a6c');zs+='Road '+z.id+' → Zone '+z.id+': '+(on?'HUMAN':'clear')+'\n'});
+$('zs').innerText=zs||'No zones drawn. Draw them in the desktop app.';
+if(last)last.t.forEach(t=>{if(!$('v'+t.cls).checked)return;g.beginPath();g.arc(X(t.x),Y(t.y),8,0,7);g.fillStyle=C[t.cls];g.fill();if(inZone(t)){g.strokeStyle='#fff';g.stroke()}text(t.id+(onRoad(t)?'  '+t.kmh.toFixed(0)+' km/h':''),X(t.x)+14,Y(t.y)+4,'#c9d1d9')});
+g.beginPath();g.arc(cx,cy,16,Math.PI,0);g.strokeStyle='#58a6ff';g.stroke()}
+const Zm=f=>{zoom=Math.min(10,Math.max(.4,zoom*f));draw()};$('zi').onclick=()=>Zm(1.4);$('zo').onclick=()=>Zm(1/1.4);$('fit').onclick=()=>{zoom=1;draw()};
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>document.querySelectorAll('[data-p]').forEach(o=>{$(o.dataset.p).hidden=o!=b;o.className=o==b?'on':''}));
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>send(b.dataset.c,'',(ok,s)=>say(b.textContent+': '+s)));
+function save(){const t=$('cfg').value.replace(/\r\n/g,'\n').trim()+'\n';if(t.length<10||t.length>12000)return say('The config must be 10 to 12000 characters.');
+if(!t.includes('sensorStart')&&!confirm('No sensorStart line. Save anyway?'))return;
+send('cfg.set',t,(ok,s)=>{say(ok?'Saved to the ESP32':s);if(ok&&$('ca').checked)send('apply')})}
+$('cl').onclick=load;$('cs').onclick=save;$('ci').onclick=()=>$('cf').click();
+$('cf').onchange=async e=>{const f=e.target.files[0];if(f){$('cfg').value=await f.text();save()}e.target.value=''};
+$('ce').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('cfg').value]));a.download='radar.cfg';a.click()};
+$('cd').onclick=()=>{if(confirm('Replace the stored config with the built-in default?'))send('cfg.default','',()=>{load();if($('ca').checked)send('apply')})};
+const res=(ok,s)=>say(s);
+$('as').onclick=()=>send('wifi.ap',$('an').value+'\n'+$('ap').value,res);$('ss').onclick=()=>send('wifi.sta',$('sn').value+'\n'+$('sp').value,res);
+$('scan').onclick=()=>{say('Scanning…');send('wifi.scan')};$('forget').onclick=()=>send('wifi.forget','',res);
+setInterval(poll,3000);draw();connect();
+</script></body></html>)html";

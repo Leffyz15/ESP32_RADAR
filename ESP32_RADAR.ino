@@ -9,7 +9,7 @@
 //   4. applies the detection zone + hold time       (detectionStatus.py)
 //   5. talks to the desktop app over the USB serial port
 //
-// No Wi-Fi, no web server. No extra libraries: everything comes with the ESP32 board package.
+// It also serves a web page over Wi-Fi (web.h). No extra libraries: everything comes with the ESP32 board package.
 
 #include <Arduino.h>
 #include <LittleFS.h>
@@ -118,6 +118,10 @@ char          lastRxPreview[40] = "";
 volatile bool hostActive = false;       // an app said hello and keeps talking: frames and logs are streamed to it
 uint32_t      hostSeenMs = 0;           // last command received from the app
 bool          hostForceFrame = false;   // send a frame right away (after hello)
+
+int  webFd = -1;                        // >= 0 while a command from a browser is being handled
+void webSend(int fd, const String& s);  // web.h
+void wifiCommand(long id, const String& cmd, const String& raw);  // web.h
 
 // ---------------------------------------------------------------- log ring
 void rlog(const char* fmt, ...) {
@@ -787,7 +791,8 @@ void hostReply(long id, bool ok, const String& payload) {
   s += ok ? " ok " : " err ";
   s += hostEscape(payload);
   s += '\n';
-  serialRaw(s);
+  if (webFd >= 0) webSend(webFd, s);
+  else            serialRaw(s);
 }
 
 void handleHostLine(const String& line) {
@@ -798,11 +803,14 @@ void handleHostLine(const String& line) {
   int sp2 = rest.indexOf(' ');
   String cmd = (sp2 < 0) ? rest : rest.substring(0, sp2);
   String raw = (sp2 < 0) ? String("") : rest.substring(sp2 + 1);      // still escaped
-  hostSeenMs = millis();
+  if (webFd < 0) hostSeenMs = millis();   // browsers must not keep the USB link alive
+
+  if (cmd.startsWith("wifi.")) { wifiCommand(id, cmd, raw); return; }
 
   if (cmd == "hello") {
     char b[200];
     snprintf(b, sizeof b, "{\"proto\":2,\"build\":\"%s %s\",\"chip\":\"%s\"}", __DATE__, __TIME__, ESP.getChipModel());
+    if (webFd >= 0) { hostReply(id, true, String(b)); return; }   // browser: only the build info
     hostActive = true;
     hostReply(id, true, String(b));
     String replay;                                // the app also gets the log lines that were written before it connected
@@ -902,6 +910,8 @@ void hostStream() {                               // called from loop(): send th
   }
 }
 
+#include "web.h"
+
 // ---------------------------------------------------------------- setup / loop
 void setup() {
   initRelays();                  // all relays off (fault relay released) until the radar is confirmed OK
@@ -922,6 +932,7 @@ void setup() {
   RadarSerial.begin(BOOT_BAUD, SERIAL_8N1, RADAR_RX_PIN, RADAR_TX_PIN);
 
   loadZones();
+  webBegin();
 
   xTaskCreatePinnedToCore(radarTask, "radar", 8192, nullptr, 2, nullptr, 1);
   if (AUTO_START) reqApply = true;
@@ -930,6 +941,7 @@ void setup() {
 void loop() {
   hostPoll();
   hostStream();
+  webLoop();
   if (reqRestart && (int32_t)(millis() - restartAt) > 0) ESP.restart();
   delay(2);
 }
