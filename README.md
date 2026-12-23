@@ -139,6 +139,10 @@ LICENSE               MIT license
 - **Radar does not answer** (see the Device log): check GND, the RX/TX wires (they cross), radar power, and the pins in `config.h`. The log shows how many bytes were seen at each baud rate: 0 bytes means no signal; bytes without "Done" means wrong baud or noise.
 - **Fault relay shows FAULT**: the reason is shown in the app (for example "no data from the radar").
 
+## Credits
+
+Developed by **Leffyz15**.
+
 ## License
 
 MIT. See the `LICENSE` file.

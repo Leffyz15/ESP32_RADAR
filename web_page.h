@@ -6,7 +6,7 @@ const char WEB_PAGE[] PROGMEM = R"html(<!doctype html><html lang="en"><head><met
 body{margin:0;display:flex;min-height:100vh;background:#0d1117;color:#e6edf3;font:13px 'Segoe UI',system-ui,sans-serif}
 nav{width:200px;flex:none;background:#010409;padding:26px 12px;display:flex;flex-direction:column;gap:4px}
 h1{font-size:22px;margin:0 10px}.sub{color:#8b949e;margin:0 10px 20px;font-size:11px}.foot{margin:auto 10px 0;color:#484f58;font-size:11px}
-button,input,textarea,.file{font:inherit;color:inherit;background:#21262d;border:1px solid #30363d;border-radius:8px;padding:7px 12px}
+button,input,select,textarea,.file{font:inherit;color:inherit;background:#21262d;border:1px solid #30363d;border-radius:8px;padding:7px 12px}
 button{cursor:pointer}button:hover:not(:disabled){filter:brightness(1.3)}button:disabled,input:disabled{opacity:.4;cursor:default}
 nav button{text-align:left;border:0;background:none;color:#8b949e;height:40px}nav button.on{background:#1f2a3a;color:#e6edf3}
 button.p{background:#2f81f7;border-color:#2f81f7;color:#fff}button.bad{background:#3d1418;color:#ff7b72}
@@ -22,16 +22,16 @@ h2{font-size:11px;color:#8b949e;text-transform:uppercase;margin:0 0 8px}.row{dis
 .zr span:first-child{flex:1}.zr.sel{border-color:#2f81f7;background:#10233a}.zr.hit{background:#2b2608}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}#width{flex:1;min-width:0}
 .led{width:12px;height:12px;border-radius:50%;background:#3a4452}.rr b{margin-left:auto;color:#8b949e}
-label.f{display:block;color:#8b949e;font-size:11px}label.f input{display:block;width:100%;max-width:360px;margin:2px 0 8px;background:#0d1117;font-size:13px}
+label.f{display:block;color:#8b949e;font-size:11px}label.f input,label.f select{display:block;width:100%;max-width:360px;margin:2px 0 8px;background:#0d1117;font-size:13px}
 textarea,pre{width:100%;background:#0d1117;font:12px Consolas,monospace;overflow:auto;border:1px solid #30363d;border-radius:8px;padding:8px}
 textarea{height:65vh;color:#a5d6ff}pre{height:42vh;color:#9fb3c8;white-space:pre-wrap;margin:4px 0}
 progress{width:100%;height:10px;accent-color:#2f81f7}.kv{display:grid;grid-template-columns:130px 1fr;gap:4px}.kv span{color:#8b949e}
 @media(max-width:1000px){.grid{grid-template-columns:1fr}}
-@media(max-width:700px){body{display:block}nav{width:auto;flex-direction:row;flex-wrap:wrap;padding:8px}h1{width:100%}.sub,.foot{display:none}.tiles{grid-template-columns:1fr 1fr}main{padding:8px}}
+@media(max-width:700px){body{display:block}nav{width:auto;flex-direction:row;flex-wrap:wrap;padding:8px}h1{width:100%}.sub{display:none}.foot{width:100%;margin:4px 10px}.tiles{grid-template-columns:1fr 1fr}main{padding:8px}}
 </style></head><body>
 <nav><h1>V-LD3 Radar</h1><p class="sub">Radar control</p>
-<button data-p="radar" class="on">◎&nbsp; Radar</button><button data-p="config">⚙&nbsp; Config</button><button data-p="device">▤&nbsp; Device &amp; log</button><button data-p="flash">⚡&nbsp; Flash firmware</button><button data-p="wifi">◉&nbsp; Wi-Fi</button>
-<span class="foot">Wi-Fi link</span></nav>
+<button data-p="radar" class="on">◎&nbsp; Radar</button><button data-p="config">⚙&nbsp; Config</button><button data-p="device">▤&nbsp; Device &amp; log</button><button data-p="flash"><svg width="10" height="13" viewBox="0 0 10 14" fill="currentColor"><path d="M6 0 0 8h4l-1 6 7-9H6z"/></svg>&nbsp; Flash firmware</button><button data-p="wifi">◉&nbsp; Wi-Fi</button>
+<span class="foot">Wi-Fi link<br>Developed by Leffyz15</span></nav>
 <main>
 <div class="c row"><button class="p" id="con">Connect</button><button class="bad" id="dis">Disconnect</button>
 <span class="end chip off" id="conn">offline</span><span class="chip off" id="state">radar: -</span><span class="chip err" id="fchip" hidden></span></div>
@@ -62,14 +62,14 @@ progress{width:100%;height:10px;accent-color:#2f81f7}.kv{display:grid;grid-templ
 <section id="flash" class="c" hidden><h2>Flash ESP32 firmware over Wi-Fi</h2>
 <p class="mut">In the Arduino IDE use Sketch &gt; Export Compiled Binary, then pick the file ending in .ino.bin (the app only, not .merged.bin). Keep this page open and the ESP32 powered until it finishes.</p>
 <div class="row"><input type="file" id="fwf" accept=".bin"></div>
-<div class="row"><button class="p" id="fwgo">⚡ Flash firmware</button><button class="bad" id="fwx" disabled>Cancel</button></div>
+<div class="row"><button class="p" id="fwgo"><svg width="10" height="13" viewBox="0 0 10 14" fill="currentColor"><path d="M6 0 0 8h4l-1 6 7-9H6z"/></svg> Flash firmware</button><button class="bad" id="fwx" disabled>Cancel</button></div>
 <progress id="fwbar" max="100" value="0"></progress><p id="fwst" class="mut">Ready.</p><pre id="fwlog"></pre></section>
 
 <section id="wifi" hidden>
 <div class="c"><h2>Access point (the ESP32's own network)</h2><p id="api">Not connected</p>
 <label class="f">Network name<input id="an" maxlength="32"></label><label class="f">New password (8 to 63 characters)<input id="ap" type="password" maxlength="63"></label><button class="p" id="as">Save access point</button></div>
 <div class="c"><h2>Router (2.4 GHz)</h2><p id="sti">-</p>
-<label class="f">Network name<input id="sn" list="nets" maxlength="32"></label><datalist id="nets"></datalist><label class="f">Password<input id="sp" type="password" maxlength="63"></label>
+<label class="f">Available networks<select id="nets"><option value="">Press Scan networks first</option></select></label><label class="f">Network name<input id="sn" maxlength="32"></label><label class="f">Password<input id="sp" type="password" maxlength="63"></label>
 <div class="row"><button class="p" id="ss">Connect to router</button><button id="scan">Scan networks</button><button class="bad" id="forget">Forget router</button></div><p class="mut" id="wmsg"></p></div></section>
 </main>
 <script>
@@ -93,7 +93,7 @@ s.onclose=()=>{if(ws===s)drop()};
 s.onmessage=e=>{if(ws!==s)return;rxAt=Date.now();const m=e.data,t=m.slice(2);
 if(m[0]=='F'){try{frame(JSON.parse(t))}catch(x){console.error(x)}}
 else if(m[0]=='L')log(t);
-else if(m[0]=='S'){const n=JSON.parse(t).filter(x=>x);$('nets').replaceChildren(...n.map(x=>new Option(x)));$('wmsg').textContent=n.length+' networks found. Pick one from the list.'}
+else if(m[0]=='S'){const n=JSON.parse(t).filter(x=>x);const u=[...new Set(n)];$('nets').replaceChildren(new Option(u.length?'Choose a network':'No networks found',''),...u.map(x=>new Option(x,x)));$('wmsg').textContent=u.length+' networks found. Pick one from the list.'}
 else if(m[0]=='@'){const p=m.trim().split(' '),i=p[0].slice(1),f=wait[i]||[];delete wait[i];const v=unesc(p.slice(2).join(' '));
 if(p[1]=='ok'){if(f[0])f[0](v)}else{log('ESP32: '+v);if(f[1])f[1](v)}}}}
 function drop(){const s=ws;ws=null;on=false;wait={};if(s)s.close();chip('conn','offline');chip('state','radar: -');$('fchip').hidden=true;buttons();frame(null);
@@ -317,6 +317,7 @@ $('sti').textContent=w.up?'Connected to '+w.sta+'  at  http://'+w.ip+'  ('+w.rss
 if(fill){$('an').value=w.ap;$('sn').value=w.sta}})}
 function wifiSave(c,n,p){if(!on)return alert('Connect to the ESP32 first.');req(c,$(n).value+'\n'+$(p).value,wmsg,m=>alert(m))}
 $('as').onclick=()=>wifiSave('wifi.ap','an','ap');$('ss').onclick=()=>wifiSave('wifi.sta','sn','sp');
+$('nets').onchange=()=>{const v=$('nets').value;if(v){$('sn').value=v;$('sp').value='';$('sp').focus()}};
 $('scan').onclick=()=>req('wifi.scan','',()=>wmsg('Scanning...'));
 $('forget').onclick=()=>req('wifi.forget','',wmsg);
 

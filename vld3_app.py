@@ -323,7 +323,7 @@ class App:
                               hover_color=BTN, text_color=MUT, font=self.f_txt, command=lambda k=key: self.show(k))
             b.pack(fill='x', padx=12, pady=2)
             self.nav[key] = b
-        ctk.CTkLabel(side, text='USB serial link', font=self.f_sm, text_color='#484f58', justify='left').pack(
+        ctk.CTkLabel(side, text='USB serial link\nDeveloped by Leffyz15', font=self.f_sm, text_color='#484f58', justify='left').pack(
             side='bottom', anchor='w', padx=22, pady=18)
 
         main = ctk.CTkFrame(r, fg_color=BG, corner_radius=0)
