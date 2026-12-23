@@ -1,24 +1,25 @@
 # DYNA-RADAR Host
 
-**DYNA-RADAR** is a 60 GHz radar host, controlled from a **Python desktop app over a USB cable**. There is no Wi-Fi and no web server.
+**DYNA-RADAR** is a 60 GHz radar host, controlled from a **Python desktop app over a USB cable** or from a **web page over Wi-Fi**.
 
 ```
 DYNA-RADAR sensor --UART--> DYNA-RADAR host --USB cable--> Python desktop app (vld3_app.py)
+                                            --Wi-Fi------> web page in a browser
 ```
 
-The ESP32 configures the radar, parses its data, classifies targets as human or not, applies the detection zones and drives three relays. The app shows the live view, edits the zones and the radar config, and shows the device log.
+The ESP32 configures the radar, parses its data, classifies targets as human or not, applies the detection zones and drives three relays. The app and the web page show the live view, edit the zones and the radar config, and show the device log.
 
 ## Features
 
 - **Radar setup**: sends the radar config file at power-up and parses the TLV frames (target list and classifier output).
-- **Human classification by voting**: each target remembers its last 5 votes; a label is given after `VOTES_NEEDED` votes (default 4).
+- **Human classification by voting**: each target remembers its last 5 votes; a label is given after `VOTES_NEEDED` votes (default 2). With `COUNT_UNCLASSIFIED` on (the default), a target that has no label yet also counts as a detection.
 - **Roads and zones**: draw up to two roads, each with a detection zone inside it. Zones are stored in flash.
-- **Hold time**: "human detected" stays on for `HOLD_MS` after the last human leaves the zone.
+- **Hold time**: `RELAY_HOLD_MS` keeps relays 1 and 2 on after a human leaves (default 0, release at once).
 - **3 relay outputs**:
   - Relay 1: zone 1, on while a human is in the zone.
   - Relay 2: zone 2, on while a human is in the zone.
   - Relay 3: fault, fail-safe. It is energised only while everything is healthy, so it also releases on power loss, reset, or when the radar stops sending data.
-- **Desktop app**: live radar view, zone editor, relay status, radar config editor, device status and log.
+- **Desktop app and web page**: live radar view, zone editor, relay status, radar config editor, device status and log, firmware flashing and Wi-Fi setup.
 
 ## Hardware
 
@@ -43,7 +44,7 @@ Set `RELAY_ACTIVE_LOW` if your relay board switches on with a LOW signal. Share 
 
 1. Install the **Arduino IDE** and the **ESP32 board package** (Espressif). No extra libraries are needed.
 2. Open `ESP32_RADAR.ino`.
-3. Select your DYNA-RADAR board (in the Arduino IDE this is the ESP32-S3 target). If you connect through the board's native USB port, set *Tools → USB CDC On Boot: Enabled*.
+3. Keep a partition scheme with OTA (needed for flashing over Wi-Fi) and a file system partition (the radar config is stored in LittleFS). Select your DYNA-RADAR board (in the Arduino IDE this is the ESP32-S3 target). If you connect through the board's native USB port, set *Tools → USB CDC On Boot: Enabled*.
 4. Edit `config.h` for your pins and options, then upload.
 
 ### Main settings (`config.h`)
@@ -52,10 +53,26 @@ Set `RELAY_ACTIVE_LOW` if your relay board switches on with a LOW signal. Share 
 |---|---|---|
 | `HOST_BAUD` | `460800` | USB serial speed (ignored by native USB) |
 | `AUTO_START` | `true` | Send the radar config at power-up |
-| `HOLD_MS` | `2000` | Keep "detected" this long after the last human leaves |
-| `VOTES_NEEDED` | `4` | Votes (1 to 5) needed to call a target Human |
-| `COUNT_UNCLASSIFIED` | `false` | Also count targets the radar has not classified yet |
+| `AP_SSID` / `AP_PASS` | `DYNA-RADAR` / `radar1234` | First-boot access point name and password |
+| `MDNS_NAME` | `V-LD3` | Web address `http://V-LD3.local` on the router network |
+| `HOLD_MS` | `2000` | Hold time for the status LED and the `det` flag in live frames (not the relays) |
+| `STATUS_LED_PIN` | `-1` | GPIO for a detection LED (`-1` = none) |
+| `RELAY_ACTIVE_LOW` | `false` | `true` for relay modules that switch on with a LOW signal |
+| `RELAY_HOLD_MS` | `0` | Relays 1 and 2 stay on this long after the human leaves |
 | `FAULT_TIMEOUT_MS` | `3000` | No radar frame for this long = fault |
+| `FAST_FRAME_MS` | `0` | Shorter radar frame period in ms (`0` = use the config file as it is) |
+| `VOTES_NEEDED` | `2` | Votes (1 to 5) needed to call a target Human |
+| `COUNT_UNCLASSIFIED` | `true` | Also count targets the radar has not classified yet |
+
+## Web page (Wi-Fi)
+
+1. Join the `DYNA-RADAR` network (password `radar1234`) and open `http://192.168.4.1`.
+2. On the **Wi-Fi** page, change the password. You can also connect the ESP32 to a 2.4 GHz router.
+3. Once the router is connected, open `http://V-LD3.local` or the IP address shown in the log. The access point turns off 15 seconds later and comes back if the router connection is lost.
+
+The web page has the same pages as the desktop app. Its **Flash firmware** page updates over Wi-Fi and takes the app-only `.ino.bin`, not the merged file.
+
+**Security:** the web page has no login of its own. Anyone on the same network can change settings and upload firmware, so use it only on a network you trust.
 
 ## Desktop app
 
@@ -71,10 +88,11 @@ python vld3_app.py --port COM5        # connect automatically
 
 Pages:
 
-- **Radar**: live view with human, non-human and unknown targets, detection / direction / angle / speed (km/h) tiles, a targets table (with speed in km/h), relay status, and radar control (Send config, Start, Stop, Reset).
+- **Radar**: live view with human, non-human and unknown targets, detection / direction / angle / speed (km/h) tiles, a targets table (with speed in km/h), relay status, and radar control (Send config, Reset radar).
 - **Config**: load, edit, import, export, save and restore the default radar config. It can send the config to the radar right after saving.
 - **Device & log**: firmware build, chip, radar state, uptime, free memory, the ESP32 log, and a restart button.
-- **Flash firmware**: writes a compiled `.bin` to the ESP32 with esptool (in the Arduino IDE use *Sketch → Export Compiled Binary*; pick the `.ino.merged.bin`, address `0x0`). It disconnects first, shows progress and a log, and reconnects afterwards. If it cannot connect, hold BOOT, tap RESET, release BOOT and try again.
+- **Flash firmware**: writes a compiled `.bin` to the ESP32 with esptool (in the Arduino IDE use *Sketch → Export Compiled Binary*; pick the `.ino.merged.bin`, address `0x0`). For the app-only `.ino.bin` use address `0x10000`. It disconnects first, shows progress and a log, and reconnects afterwards. If it cannot connect, hold BOOT, tap RESET, release BOOT and try again.
+- **Wi-Fi**: access point name and password, router connection and network scan.
 
 The top bar has separate **Connect** and **Disconnect** buttons for the COM port.
 
@@ -97,7 +115,7 @@ ESP32 -> app :  @<id> ok <payload>\n     or     @<id> err <message>\n
 
 In arguments and payloads a backslash is sent as `\\` and a newline as `\n`.
 
-Commands: `hello`, `ping`, `bye`, `status`, `zones.get`, `zones.set`, `cfg.get`, `cfg.set`, `cfg.default`, `apply`, `start`, `stop`, `reset`, `restart`.
+Commands: `hello`, `ping`, `bye`, `status`, `zones.get`, `zones.set`, `cfg.get`, `cfg.set`, `cfg.default`, `apply`, `start`, `stop`, `reset`, `restart`, `wifi.get`, `wifi.scan`, `wifi.sta`, `wifi.ap`, `wifi.forget`. A Wi-Fi scan result arrives as `S <json>`. The web page sends the same commands over a WebSocket at `/ws`.
 
 Send `hello` first, then any command (normally `ping`) at least every 6 seconds. Frames and logs only stream while an app is attached.
 
@@ -107,6 +125,8 @@ Send `hello` first, then any command (normally `ping`) at least every 6 seconds.
 ESP32_RADAR.ino       ESP32 firmware
 config.h              pins and options
 default_cfg.h         default radar config (copied to flash on first boot)
+web.h                 Wi-Fi, web server, WebSocket and firmware upload
+web_page.h            the web page
 vld3_app.py           Python desktop app
 build_exe.bat         builds the Windows .exe of the app
 make_icon.py          draws icon.ico (the app / exe icon; build_exe.bat runs it)
