@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-DYNA-RADAR - desktop control app (USB cable, no Wi-Fi).
+V-LD3 Radar - desktop control app (USB cable, no Wi-Fi).
 
 Install:   pip install pyserial customtkinter
 Run:       python vld3_app.py            (or: python vld3_app.py --port COM5 --baud 460800)
 
-The baud rate must match HOST_BAUD in config.h (460800). For a DYNA-RADAR board using its native USB port
+The baud rate must match HOST_BAUD in config.h (460800). For a V-LD3 Radar board using its native USB port
 enable Tools > "USB CDC On Boot" in the Arduino IDE. Close the Arduino Serial Monitor first:
 only one program can use the COM port.
 """
@@ -218,7 +218,7 @@ def rnd(p):
 class App:
     def __init__(self, root, port=None, baud=DEFAULT_BAUD):
         self.root = root
-        root.title('DYNA-RADAR')
+        root.title('V-LD3 Radar')
         root.geometry('1380x860')
         root.minsize(1100, 700)
         root.configure(fg_color=BG)
@@ -315,7 +315,7 @@ class App:
         side = ctk.CTkFrame(r, width=200, corner_radius=0, fg_color=SIDE)
         side.grid(row=0, column=0, sticky='nsew')
         side.grid_propagate(False)
-        ctk.CTkLabel(side, text='DYNA-RADAR', font=self.f_h1, text_color=TXT).pack(anchor='w', padx=22, pady=(26, 0))
+        ctk.CTkLabel(side, text='V-LD3 Radar', font=self.f_h1, text_color=TXT).pack(anchor='w', padx=22, pady=(26, 0))
         ctk.CTkLabel(side, text='Radar control', font=self.f_sm, text_color=MUT).pack(anchor='w', padx=22, pady=(0, 24))
         self.nav = {}
         for key, label in (('radar', '\u25ce   Radar'), ('config', '\u2699   Config'), ('device', '\u25a4   Device & log'), ('flash', '\u26a1   Flash firmware'), ('wifi', '\u25c9   Wi-Fi')):
@@ -1781,7 +1781,7 @@ def main():
         sys.argv = ['esptool'] + sys.argv[2:]
         esptool._main()
         return
-    ap = argparse.ArgumentParser(description='DYNA-RADAR desktop app (USB cable)')
+    ap = argparse.ArgumentParser(description='V-LD3 Radar desktop app (USB cable)')
     ap.add_argument('--port', help='serial port, e.g. COM5 (connects automatically)')
     ap.add_argument('--baud', type=int, default=DEFAULT_BAUD)
     a = ap.parse_args()

@@ -1,5 +1,5 @@
 @echo off
-rem Builds dist\DYNA-RADAR.exe from vld3_app.py (needs Python 3.9 or newer, installed and on PATH).
+rem Builds "dist\V-LD3 Radar.exe" from vld3_app.py (needs Python 3.9 or newer, installed and on PATH).
 cd /d "%~dp0"
 set PY=python
 where py >nul 2>nul && set PY=py
@@ -26,7 +26,7 @@ if not exist icon.ico (
 
 echo.
 echo Building the exe. This takes a minute or two...
-%PY% -m PyInstaller --noconfirm --clean --onefile --windowed --icon icon.ico --add-data "icon.ico;." --name DYNA-RADAR --collect-all customtkinter --collect-all esptool vld3_app.py
+%PY% -m PyInstaller --noconfirm --clean --onefile --windowed --icon icon.ico --add-data "icon.ico;." --name "V-LD3 Radar" --collect-all customtkinter --collect-all esptool vld3_app.py
 if errorlevel 1 (
   echo.
   echo The build failed. See the messages above.
@@ -35,5 +35,5 @@ if errorlevel 1 (
 )
 
 echo.
-echo Done: %~dp0dist\DYNA-RADAR.exe
+echo Done: %~dp0dist\V-LD3 Radar.exe
 pause

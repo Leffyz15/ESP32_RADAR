@@ -1,9 +1,9 @@
-# DYNA-RADAR Host
+# V-LD3 Radar Host
 
-**DYNA-RADAR** is a 60 GHz radar host, controlled from a **Python desktop app over a USB cable** or from a **web page over Wi-Fi**.
+**V-LD3 Radar** is a 60 GHz radar host, controlled from a **Python desktop app over a USB cable** or from a **web page over Wi-Fi**.
 
 ```
-DYNA-RADAR sensor --UART--> DYNA-RADAR host --USB cable--> Python desktop app (vld3_app.py)
+V-LD3 Radar sensor --UART--> V-LD3 Radar host --USB cable--> Python desktop app (vld3_app.py)
                                             --Wi-Fi------> web page in a browser
 ```
 
@@ -25,8 +25,8 @@ The ESP32 configures the radar, parses its data, classifies targets as human or 
 
 | Part | Notes |
 |---|---|
-| DYNA-RADAR board | Target: `esp32:esp32:esp32s3` |
-| DYNA-RADAR sensor | UART, 115200 baud at boot, 1250000 baud while running |
+| V-LD3 Radar board | Target: `esp32:esp32:esp32s3` |
+| V-LD3 Radar sensor | UART, 115200 baud at boot, 1250000 baud while running |
 | Relay module (optional) | 3 channels |
 
 Default pins (`config.h`, **check them against your board**; many S3-CAM pins are used by the camera):
@@ -44,7 +44,7 @@ Set `RELAY_ACTIVE_LOW` if your relay board switches on with a LOW signal. Share 
 
 1. Install the **Arduino IDE** and the **ESP32 board package** (Espressif). No extra libraries are needed.
 2. Open `ESP32_RADAR.ino`.
-3. Keep a partition scheme with OTA (needed for flashing over Wi-Fi) and a file system partition (the radar config is stored in LittleFS). Select your DYNA-RADAR board (in the Arduino IDE this is the ESP32-S3 target). If you connect through the board's native USB port, set *Tools → USB CDC On Boot: Enabled*.
+3. Keep a partition scheme with OTA (needed for flashing over Wi-Fi) and a file system partition (the radar config is stored in LittleFS). Select your V-LD3 Radar board (in the Arduino IDE this is the ESP32-S3 target). If you connect through the board's native USB port, set *Tools → USB CDC On Boot: Enabled*.
 4. Edit `config.h` for your pins and options, then upload.
 
 ### Main settings (`config.h`)
@@ -53,7 +53,7 @@ Set `RELAY_ACTIVE_LOW` if your relay board switches on with a LOW signal. Share 
 |---|---|---|
 | `HOST_BAUD` | `460800` | USB serial speed (ignored by native USB) |
 | `AUTO_START` | `true` | Send the radar config at power-up |
-| `AP_SSID` / `AP_PASS` | `DYNA-RADAR` / `radar1234` | First-boot access point name and password |
+| `AP_SSID` / `AP_PASS` | `V-LD3 Radar` / `radar1234` | First-boot access point name and password |
 | `MDNS_NAME` | `V-LD3` | Web address `http://V-LD3.local` on the router network |
 | `HOLD_MS` | `2000` | Hold time for the status LED and the `det` flag in live frames (not the relays) |
 | `STATUS_LED_PIN` | `-1` | GPIO for a detection LED (`-1` = none) |
@@ -66,7 +66,7 @@ Set `RELAY_ACTIVE_LOW` if your relay board switches on with a LOW signal. Share 
 
 ## Web page (Wi-Fi)
 
-1. Join the `DYNA-RADAR` network (password `radar1234`) and open `http://192.168.4.1`.
+1. Join the `V-LD3 Radar` network (password `radar1234`) and open `http://192.168.4.1`.
 2. On the **Wi-Fi** page, change the password. You can also connect the ESP32 to a 2.4 GHz router.
 3. Once the router is connected, open `http://V-LD3.local` or the IP address shown in the log. The access point turns off 15 seconds later and comes back if the router connection is lost.
 
@@ -100,7 +100,7 @@ To draw a road: press *Draw road* and drag one line on the radar view. A road wi
 
 ### Build a Windows .exe
 
-Double-click `build_exe.bat` (needs Python installed). It installs PyInstaller and the app's packages, then writes `dist\DYNA-RADAR.exe`: one file that runs without Python, including the Flash page (esptool is built in). The `build` and `dist` folders are ignored by git.
+Double-click `build_exe.bat` (needs Python installed). It installs PyInstaller and the app's packages, then writes `dist\V-LD3 Radar.exe`: one file that runs without Python, including the Flash page (esptool is built in). The `build` and `dist` folders are ignored by git.
 
 ### Serial protocol
 

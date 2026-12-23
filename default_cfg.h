@@ -3,7 +3,7 @@
 // Default radar config. It is copied to the ESP32 flash on first boot.
 // After that, edit it from the web page (it is stored in /radar.cfg).
 const char DEFAULT_CFG[] PROGMEM = R"cfg(% ***************************************************************
-% DYNA-RADAR Tracking with classifier and 3D output
+% V-LD3 Radar Tracking with classifier and 3D output
 % ***************************************************************
 % LONG RANGE TEST: chirp slope lowered from 75 to 37.5 MHz/us (was 9.993m max range, 0.098m resolution)
 % fstart: 59GHz, bandwidth: ~0.768GHz (256 samples @ 12.5MHz)

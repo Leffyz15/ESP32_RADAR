@@ -1,6 +1,6 @@
-// DYNA-RADAR host (Arduino IDE)
+// V-LD3 Radar host (Arduino IDE)
 //
-//   DYNA-RADAR sensor --UART--> DYNA-RADAR host --USB cable--> Python desktop app (vld3_app.py)
+//   V-LD3 Radar sensor --UART--> V-LD3 Radar host --USB cable--> Python desktop app (vld3_app.py)
 //
 // The ESP32 does what the Python scripts did on the PC:
 //   1. sends the radar config to the radar          (sendConfig.py)

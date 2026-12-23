@@ -1,7 +1,7 @@
 #pragma once
 // The web page served by web.h: the same screens and functions as vld3_app.py. Self-contained: no internet needed.
 const char WEB_PAGE[] PROGMEM = R"html(<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>DYNA-RADAR</title><style>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>V-LD3 Radar</title><style>
 :root{color-scheme:dark}*{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;display:flex;min-height:100vh;background:#0d1117;color:#e6edf3;font:13px 'Segoe UI',system-ui,sans-serif}
 nav{width:200px;flex:none;background:#010409;padding:26px 12px;display:flex;flex-direction:column;gap:4px}
@@ -29,7 +29,7 @@ progress{width:100%;height:10px;accent-color:#2f81f7}.kv{display:grid;grid-templ
 @media(max-width:1000px){.grid{grid-template-columns:1fr}}
 @media(max-width:700px){body{display:block}nav{width:auto;flex-direction:row;flex-wrap:wrap;padding:8px}h1{width:100%}.sub,.foot{display:none}.tiles{grid-template-columns:1fr 1fr}main{padding:8px}}
 </style></head><body>
-<nav><h1>DYNA-RADAR</h1><p class="sub">Radar control</p>
+<nav><h1>V-LD3 Radar</h1><p class="sub">Radar control</p>
 <button data-p="radar" class="on">◎&nbsp; Radar</button><button data-p="config">⚙&nbsp; Config</button><button data-p="device">▤&nbsp; Device &amp; log</button><button data-p="flash">⚡&nbsp; Flash firmware</button><button data-p="wifi">◉&nbsp; Wi-Fi</button>
 <span class="foot">Wi-Fi link</span></nav>
 <main>

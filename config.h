@@ -8,7 +8,7 @@
 
 // ---------------- Wi-Fi and web page ----------------
 // The access point turns off while the router is connected. Name and password can be changed on the web page.
-#define AP_SSID        "DYNA-RADAR"
+#define AP_SSID        "V-LD3 Radar"
 #define AP_PASS        "radar1234"    // first-boot password, 8 characters or more: change it
 #define MDNS_NAME      "V-LD3"        // http://V-LD3.local on the router network
 
