@@ -26,11 +26,16 @@ label.f{display:block;color:#8b949e;font-size:11px}label.f input,label.f select{
 textarea,pre{width:100%;background:#0d1117;font:12px Consolas,monospace;overflow:auto;border:1px solid #30363d;border-radius:8px;padding:8px}
 textarea{height:65vh;color:#a5d6ff}pre{height:42vh;color:#9fb3c8;white-space:pre-wrap;margin:4px 0}
 progress{width:100%;height:10px;accent-color:#2f81f7}.kv{display:grid;grid-template-columns:130px 1fr;gap:4px}.kv span{color:#8b949e}
+.sw{display:flex;align-items:center;gap:8px;margin:auto 10px 8px;color:#8b949e;font-size:11px;cursor:pointer}.sw+.foot{margin-top:0}
+.sw input{appearance:none;width:34px;height:18px;padding:0;margin:0;border-radius:9px;position:relative;cursor:pointer}
+.sw input::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#8b949e;transition:left .15s}
+.sw input:checked{background:#2f81f7}.sw input:checked::after{left:18px;background:#fff}
 @media(max-width:1000px){.grid{grid-template-columns:1fr}}
-@media(max-width:700px){body{display:block}nav{width:auto;flex-direction:row;flex-wrap:wrap;padding:8px}h1{width:100%}.sub{display:none}.foot{width:100%;margin:4px 10px}.tiles{grid-template-columns:1fr 1fr}main{padding:8px}}
+@media(max-width:700px){body{display:block}.sw{width:100%;margin:6px 10px 0}nav{width:auto;flex-direction:row;flex-wrap:wrap;padding:8px}h1{width:100%}.sub{display:none}.foot{width:100%;margin:4px 10px}.tiles{grid-template-columns:1fr 1fr}main{padding:8px}}
 </style></head><body>
 <nav><h1>V-LD3 Radar</h1><p class="sub">Radar control</p>
 <button data-p="radar" class="on">◎&nbsp; Radar</button><button data-p="config">⚙&nbsp; Config</button><button data-p="device">▤&nbsp; Device &amp; log</button><button data-p="flash"><svg width="10" height="13" viewBox="0 0 10 14" fill="currentColor"><path d="M6 0 0 8h4l-1 6 7-9H6z"/></svg>&nbsp; Flash firmware</button><button data-p="wifi">◉&nbsp; Wi-Fi</button>
+<label class="sw"><input type="checkbox" id="lm">Light mode</label>
 <span class="foot">Wi-Fi link<br>Developed by Leffyz15</span></nav>
 <main>
 <div class="c row"><button class="p" id="con">Connect</button><button class="bad" id="dis">Disconnect</button>
@@ -324,4 +329,12 @@ $('forget').onclick=()=>req('wifi.forget','',wmsg);
 document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>document.querySelectorAll('[data-p]').forEach(o=>{$(o.dataset.p).hidden=o!=b;o.className=o==b?'on':''}));
 setInterval(()=>{if(on){status();wifiGet();zonesGet()}if(ws&&Date.now()-rxAt>8000)drop()},3000);
 relays(null);rows();ui();hint();buttons();connect();
+// light / dark theme
+const LIGHT=Object.fromEntries(('010409:eaeef2 0a0e14:ffffff 0d1117:f6f8fa 161b22:ffffff 30363d:d0d7de 21262d:eaeef2 1f2a3a:ddf4ff 10233a:ddf4ff 10261a:dafbe1 111c2b:e7f0fa 12281c:dafbe1 12301c:dafbe1 1c2430:d8dee4 2b2608:fff8c5 3a2f0b:fff8c5 3a4452:c8d1da 3d1418:ffebe9 3d3410:fff1b8 3d4b5e:8c959f 484f58:8c959f 4d5a6b:57606a 8b949e:57606a e6edf3:1f2328 c9d1d9:24292f 9fb3c8:424a53 a5d6ff:0a3069 3fb950:1a7f37 e3b341:9a6700 f85149:cf222e ff7b72:cf222e').split(' ').map(p=>p.split(':').map(c=>'#'+c)));
+const sheet=document.querySelector('style'),darkCss=sheet.textContent;let isLight=false;
+for(const k of['fillStyle','strokeStyle']){const P=CanvasRenderingContext2D.prototype,d=Object.getOwnPropertyDescriptor(P,k);
+Object.defineProperty(P,k,{configurable:true,get:d.get,set(v){d.set.call(this,isLight&&LIGHT[v]||v)}})}
+function theme(on){isLight=on;$('lm').checked=on;sheet.textContent=on?darkCss.replace('color-scheme:dark','color-scheme:light').replace(/#[0-9a-f]{6}/g,c=>LIGHT[c]||c):darkCss;draw()}
+$('lm').onchange=()=>{theme($('lm').checked);try{localStorage.setItem('light',isLight?1:0)}catch(e){}};
+try{theme(localStorage.getItem('light')=='1')}catch(e){}
 </script></body></html>)html";

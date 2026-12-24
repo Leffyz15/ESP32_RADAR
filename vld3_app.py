@@ -44,6 +44,52 @@ GREEN, YELLOW, RED, ORANGE, PINK = '#3fb950', '#e3b341', '#f85149', '#f0883e', '
 BTN, BTN_H = '#21262d', '#30363d'
 CV_BG = '#0a0e14'
 COL = {'Human': '#58a6ff', 'Non-Human': ORANGE, 'Unknown': PINK}
+
+# light theme: each dark colour and its light partner
+LIGHT = dict(p.split(':') for p in (
+    '#010409:#eaeef2 #0a0e14:#ffffff #0d1117:#f6f8fa #161b22:#ffffff #30363d:#d0d7de #21262d:#eaeef2 '
+    '#1f2a3a:#ddf4ff #10233a:#ddf4ff #10261a:#dafbe1 #111c2b:#e7f0fa #12281c:#dafbe1 #12301c:#dafbe1 '
+    '#1c2430:#d8dee4 #3a2f0b:#fff8c5 #3a4452:#c8d1da #3d1418:#ffebe9 #3d3410:#fff1b8 #3d4b5e:#8c959f '
+    '#484f58:#8c959f #4d5a6b:#57606a #5a1b21:#ffcecb #8b949e:#57606a #e6edf3:#1f2328 #c9d1d9:#24292f '
+    '#9fb3c8:#424a53 #a5d6ff:#0a3069 #79c0ff:#0969da #3fb950:#1a7f37 #e3b341:#9a6700 #f85149:#cf222e '
+    '#ff7b72:#cf222e').split())
+THEME = {'light': False}
+
+
+def tc_(color):
+    """Colour for plain tkinter/ttk widgets in the current theme."""
+    return LIGHT.get(color, color) if THEME['light'] and isinstance(color, str) else color
+
+
+def _themed(cls):
+    """Turn each dark colour given to a CTk widget into a (light, dark) pair, which CTk switches itself."""
+    def pair(kw):
+        for k, v in kw.items():
+            if k.endswith('color') and isinstance(v, str) and v in LIGHT:
+                kw[k] = (LIGHT[v], v)
+    init, conf = cls.__init__, cls.configure
+
+    def new_init(self, *a, **kw):
+        pair(kw)
+        init(self, *a, **kw)
+
+    def new_conf(self, *a, **kw):
+        pair(kw)
+        return conf(self, *a, **kw)
+    cls.__init__, cls.configure = new_init, new_conf
+
+
+for _n in ('CTk', 'CTkFrame', 'CTkScrollableFrame', 'CTkLabel', 'CTkButton', 'CTkEntry', 'CTkTextbox', 'CTkCheckBox',
+           'CTkComboBox', 'CTkOptionMenu', 'CTkSwitch', 'CTkSlider', 'CTkProgressBar', 'CTkSegmentedButton'):
+    _themed(getattr(ctk, _n))
+
+
+class ThemedCanvas(tk.Canvas):
+    def _create(self, item_type, args, kw):
+        for k in ('fill', 'outline'):
+            if k in kw:
+                kw[k] = tc_(kw[k])
+        return super()._create(item_type, args, kw)
 CLS = {1: 'Human', -1: 'Non-Human', 0: 'Unknown'}
 FONT = 'Segoe UI'
 
@@ -279,9 +325,28 @@ class App:
     def save_settings(self):
         try:
             with open(SETTINGS, 'w') as f:
-                json.dump({'port': self.port_var.get().split(' - ')[0].strip(), 'baud': self.baud_var.get()}, f)
+                json.dump({'light': THEME['light'], 'port': self.port_var.get().split(' - ')[0].strip(), 'baud': self.baud_var.get()}, f)
         except Exception:
             pass
+
+    # ------------------------------------------------------------- theme
+    def style_table(self):
+        ts = ttk.Style()
+        ts.theme_use('default')
+        ts.configure('R.Treeview', background=tc_(CARD2), fieldbackground=tc_(CARD2), foreground=tc_(TXT),
+                     rowheight=24, borderwidth=0, font=(FONT, 10))
+        ts.configure('R.Treeview.Heading', background=tc_(CARD), foreground=tc_(MUT), relief='flat',
+                     font=(FONT, 9, 'bold'), borderwidth=0)
+        ts.map('R.Treeview', background=[('selected', tc_('#1f2a3a'))], foreground=[('selected', tc_(TXT))])
+        ts.map('R.Treeview.Heading', background=[('active', tc_(CARD))])
+
+    def toggle_theme(self):
+        THEME['light'] = bool(self.light_var.get())
+        ctk.set_appearance_mode('light' if THEME['light'] else 'dark')
+        self.style_table()
+        self.cv.configure(bg=tc_(CV_BG))
+        self.draw()
+        self.save_settings()
 
     # ------------------------------------------------------------- small UI helpers
     def card(self, parent, title=None, **kw):
@@ -325,6 +390,11 @@ class App:
             self.nav[key] = b
         ctk.CTkLabel(side, text='USB serial link\nDeveloped by Leffyz15', font=self.f_sm, text_color='#484f58', justify='left').pack(
             side='bottom', anchor='w', padx=22, pady=18)
+        THEME['light'] = bool(self.set.get('light'))
+        ctk.set_appearance_mode('light' if THEME['light'] else 'dark')
+        self.light_var = tk.BooleanVar(value=THEME['light'])
+        ctk.CTkSwitch(side, text='Light mode', variable=self.light_var, command=self.toggle_theme, font=self.f_sm,
+                      text_color=MUT, progress_color=ACC).pack(side='bottom', anchor='w', padx=22)
 
         main = ctk.CTkFrame(r, fg_color=BG, corner_radius=0)
         main.grid(row=0, column=1, sticky='nsew')
@@ -400,7 +470,7 @@ class App:
 
         cvc = self.card(left)
         cvc.pack(fill='both', expand=True)
-        self.cv = tk.Canvas(cvc, bg=CV_BG, highlightthickness=0, height=380)
+        self.cv = ThemedCanvas(cvc, bg=tc_(CV_BG), highlightthickness=0, height=380)
         self.cv.pack(fill='both', expand=True, padx=2, pady=(2, 0))
         self.cv.bind('<Configure>', self.on_resize)
         self.cv.bind('<ButtonPress-1>', self.on_press)
@@ -427,13 +497,7 @@ class App:
 
         tc = self.card(left, 'Targets')
         tc.pack(fill='x', pady=(10, 0))
-        ts = ttk.Style()
-        ts.theme_use('default')
-        ts.configure('R.Treeview', background=CARD2, fieldbackground=CARD2, foreground=TXT, rowheight=24, borderwidth=0,
-                     font=(FONT, 10))
-        ts.configure('R.Treeview.Heading', background=CARD, foreground=MUT, relief='flat', font=(FONT, 9, 'bold'), borderwidth=0)
-        ts.map('R.Treeview', background=[('selected', '#1f2a3a')])
-        ts.map('R.Treeview.Heading', background=[('active', CARD)])
+        self.style_table()
         cols = ('id', 'x', 'y', 'dist', 'kmh', 'v', 'human', 'votes', 'cls')
         heads = {'id': 'ID', 'x': 'X (m)', 'y': 'Y (m)', 'dist': 'Dist (m)', 'kmh': 'Speed (km/h)', 'v': 'Radial (m/s)',
                  'human': 'Human %', 'votes': 'Votes', 'cls': 'Class'}
