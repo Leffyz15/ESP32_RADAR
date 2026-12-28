@@ -61,6 +61,14 @@ def tc_(color):
     return LIGHT.get(color, color) if THEME['light'] and isinstance(color, str) else color
 
 
+def _unchanged(widget, kw):
+    try:
+        return all(k in ('text', 'text_color', 'fg_color', 'border_color') and widget.cget(k) == v
+                   for k, v in kw.items())
+    except ValueError:
+        return False
+
+
 def _themed(cls):
     """Turn each dark colour given to a CTk widget into a (light, dark) pair, which CTk switches itself."""
     def pair(kw):
@@ -75,6 +83,8 @@ def _themed(cls):
 
     def new_conf(self, *a, **kw):
         pair(kw)
+        if cls.__name__ in ('CTkLabel', 'CTkFrame') and kw and not a and _unchanged(self, kw):
+            return None                       # redrawing a CTk widget is slow: skip if nothing changes
         return conf(self, *a, **kw)
     cls.__init__, cls.configure = new_init, new_conf
 
@@ -578,6 +588,7 @@ class App:
         self.btn(g2, 'Send config', lambda: self.req('apply'), 'primary', width=10).grid(row=0, column=0, sticky='ew', padx=(0, 3), pady=3)
         self.btn(g2, 'Reset radar', lambda: self.req('reset', err=lambda m: messagebox.showwarning('Reset', m)), 'default',
                  width=10).grid(row=0, column=1, sticky='ew', padx=(3, 0), pady=3)
+        self.update_rows()
         self.update_buttons()
         self.refresh_hint()
 
@@ -1096,9 +1107,8 @@ class App:
 
     def on_frame(self, d):
         self.last = d
-        for i in self.tree.get_children():
-            self.tree.delete(i)
         if not d:
+            self.tree.delete(*self.tree.get_children())
             self.set_tile_det(False, 'NO HUMAN')
             self.tile['dir'][1].configure(text='-')
             self.tile['ang'][1].configure(text='-')
@@ -1140,14 +1150,23 @@ class App:
         sp = [t for t in d['t'] if self.speed_shown(t)]
         self.tile['spd'][1].configure(text='%.1f km/h' % max(t['kmh'] for t in sp) if sp else '-')   # fastest person on a road
         self.info_lbl.configure(text='frame %s  \u00b7  %s points' % (d['f'], d['pts']))
-        for t in d['t']:
+        ids = [str(t['id']) for t in d['t']]
+        gone = [i for i in self.tree.get_children() if i not in ids]
+        if gone:
+            self.tree.delete(*gone)
+        for row, t in enumerate(d['t']):              # update rows in place instead of rebuilding the table
             name = CLS[t['cls']]
             ph = '-' if t['ph'] < 0 else '%.0f' % (t['ph'] * 100)
-            self.tree.insert('', 'end', tags=(name,), values=(
+            values = (
                 t['id'], '%.2f' % t['x'], '%.2f' % t['y'], '%.2f' % math.hypot(t['x'], t['y']),
                 '%.1f' % t['kmh'] if self.speed_shown(t) else '-',
                 '%.2f' % t['vr'], ph,
-                '%+d (%d/5)' % (t['votes'], t['n']), name + (' \u2022 in zone' if self.in_any(t) else '')))
+                '%+d (%d/5)' % (t['votes'], t['n']), name + (' \u2022 in zone' if self.in_any(t) else ''))
+            if self.tree.exists(ids[row]):
+                self.tree.item(ids[row], tags=(name,), values=values)
+                self.tree.move(ids[row], '', row)
+            else:
+                self.tree.insert('', 'end', iid=ids[row], tags=(name,), values=values)
         self.render_relays(d)
         self.update_rows()
         self.draw()
@@ -1237,12 +1256,9 @@ class App:
             out.extend(self.S(*p))
         return out
 
-    def draw(self):
+    def draw_grid(self):
+        """Range rings and angle spokes. They only change with zoom, pan, mirror or theme."""
         c = self.cv
-        c.delete('all')
-        if not self.cw:
-            return
-        # range rings and angle spokes
         step = next((v for v in (0.5, 1, 2, 5, 10, 20) if v * self.sc >= 60), 20)
         r_ = step
         while r_ <= MAX_RANGE + 1e-6:
@@ -1250,15 +1266,29 @@ class App:
             for a in range(-90, 91, 3):
                 ar = math.radians(a)
                 pts += [self.cx + r_ * math.sin(ar) * self.sc, self.cy - r_ * math.cos(ar) * self.sc]
-            c.create_line(pts, fill='#1c2430', width=1)
-            c.create_text(self.cx + 6, self.cy - r_ * self.sc - 3, text='%g m' % r_, fill='#4d5a6b', anchor='sw', font=(FONT, 8))
+            c.create_line(pts, fill='#1c2430', width=1, tags='grid')
+            c.create_text(self.cx + 6, self.cy - r_ * self.sc - 3, text='%g m' % r_, fill='#4d5a6b', anchor='sw',
+                          font=(FONT, 8), tags='grid')
             r_ += step
         for a in range(-90, 91, 30):
             ar = math.radians(a)
             c.create_line(self.cx, self.cy, self.cx + MAX_RANGE * math.sin(ar) * self.sc,
-                          self.cy - MAX_RANGE * math.cos(ar) * self.sc, fill='#1c2430')
+                          self.cy - MAX_RANGE * math.cos(ar) * self.sc, fill='#1c2430', tags='grid')
             c.create_text(self.cx + FIT_RANGE * 1.04 * math.sin(ar) * self.sc, self.cy - FIT_RANGE * 1.04 * math.cos(ar) * self.sc - 8,
-                          text='%d\u00b0' % (-a if self.flip else a), fill='#4d5a6b', font=(FONT, 8))
+                          text='%d\u00b0' % (-a if self.flip else a), fill='#4d5a6b', font=(FONT, 8), tags='grid')
+
+    def draw(self):
+        c = self.cv
+        if not self.cw:
+            c.delete('all')
+            return
+        view = (self.sc, self.cx, self.cy, self.flip, THEME['light'])
+        if view != getattr(self, 'grid_view', None):
+            c.delete('all')
+            self.draw_grid()
+            self.grid_view = view
+        else:
+            c.delete('!grid')                              # keep the grid, redraw the rest
         for r in self.roads:                                   # roads
             if r.placed and not r.hidden:
                 selr = r.id == self.sel
