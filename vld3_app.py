@@ -43,16 +43,16 @@ TXT, MUT, ACC, ACC_H = '#e6edf3', '#8b949e', '#2f81f7', '#1f6feb'
 GREEN, YELLOW, RED, ORANGE, PINK = '#3fb950', '#e3b341', '#f85149', '#f0883e', '#db61a2'
 BTN, BTN_H = '#21262d', '#30363d'
 CV_BG = '#0a0e14'
-COL = {'Human': '#58a6ff', 'Non-Human': ORANGE, 'Unknown': PINK}
+COL = {'Object': '#58a6ff'}
 
 # light theme: each dark colour and its light partner
 LIGHT = dict(p.split(':') for p in (
-    '#010409:#eaeef2 #0a0e14:#ffffff #0d1117:#f6f8fa #161b22:#ffffff #30363d:#d0d7de #21262d:#eaeef2 '
-    '#1f2a3a:#ddf4ff #10233a:#ddf4ff #10261a:#dafbe1 #111c2b:#e7f0fa #12281c:#dafbe1 #12301c:#dafbe1 '
-    '#1c2430:#d8dee4 #3a2f0b:#fff8c5 #3a4452:#c8d1da #3d1418:#ffebe9 #3d3410:#fff1b8 #3d4b5e:#8c959f '
-    '#484f58:#8c959f #4d5a6b:#57606a #5a1b21:#ffcecb #8b949e:#57606a #e6edf3:#1f2328 #c9d1d9:#24292f '
-    '#9fb3c8:#424a53 #a5d6ff:#0a3069 #79c0ff:#0969da #3fb950:#1a7f37 #e3b341:#9a6700 #f85149:#cf222e '
-    '#ff7b72:#cf222e').split())
+    '#010409:#c9ced6 #0a0e14:#e3e6ea #0d1117:#d5d9df #161b22:#e0e3e7 #30363d:#b4bbc4 #21262d:#cdd2d9 '
+    '#1f2a3a:#c6d9ea #10233a:#c6d9ea #10261a:#c7e0cd #111c2b:#d0dae6 #12281c:#c7e0cd #12301c:#c7e0cd '
+    '#1c2430:#c2c8d0 #3a2f0b:#e9e0ad #3a4452:#afb7c1 #3d1418:#e9d0ce #3d3410:#e6d797 #3d4b5e:#7d8690 '
+    '#484f58:#7d8690 #4d5a6b:#4c555f #5a1b21:#e8bab7 #8b949e:#47505a #e6edf3:#1f2328 #c9d1d9:#24292f '
+    '#9fb3c8:#3a424b #a5d6ff:#0a3069 #79c0ff:#0757b5 #3fb950:#12662b #e3b341:#754e00 #f85149:#b01b25 '
+    '#ff7b72:#b01b25').split())
 THEME = {'light': False}
 
 
@@ -100,7 +100,7 @@ class ThemedCanvas(tk.Canvas):
             if k in kw:
                 kw[k] = tc_(kw[k])
         return super()._create(item_type, args, kw)
-CLS = {1: 'Human', -1: 'Non-Human', 0: 'Unknown'}
+CLS = {1: 'Object', -1: 'Object', 0: 'Object'}
 FONT = 'Segoe UI'
 
 # speed (km/h)
@@ -476,7 +476,7 @@ class App:
             v = ctk.CTkLabel(f, text='-', font=self.f_tile, text_color=TXT)
             v.pack(pady=(0, 10))
             self.tile[k] = (f, v)
-        self.set_tile_det(False, 'NO HUMAN')
+        self.set_tile_det(False, 'NO OBJECT')
 
         cvc = self.card(left)
         cvc.pack(fill='both', expand=True)
@@ -508,11 +508,11 @@ class App:
         tc = self.card(left, 'Targets')
         tc.pack(fill='x', pady=(10, 0))
         self.style_table()
-        cols = ('id', 'x', 'y', 'dist', 'kmh', 'v', 'human', 'votes', 'cls')
+        cols = ('id', 'x', 'y', 'dist', 'kmh', 'v', 'cls')
         heads = {'id': 'ID', 'x': 'X (m)', 'y': 'Y (m)', 'dist': 'Dist (m)', 'kmh': 'Speed (km/h)', 'v': 'Radial (m/s)',
-                 'human': 'Human %', 'votes': 'Votes', 'cls': 'Class'}
+                 'cls': 'Class'}
         self.tree = ttk.Treeview(tc, columns=cols, show='headings', height=5, style='R.Treeview')
-        for c, w in zip(cols, (45, 60, 60, 70, 95, 95, 80, 80, 120)):
+        for c, w in zip(cols, (45, 60, 60, 70, 95, 95, 120)):
             self.tree.heading(c, text=heads[c])
             self.tree.column(c, width=w, anchor='center')
         for k, c in COL.items():
@@ -963,6 +963,7 @@ class App:
             return
         self.connected, self.connecting = True, False
         self.set_chip(self.conn_lbl, 'connected', 'ok')
+        self.draw()
         try:
             h = json.loads(payload)
             self.kv['Firmware build'].configure(text=h.get('build', '-'))
@@ -1082,7 +1083,7 @@ class App:
 
     # ------------------------------------------------------------- live frame
     def counts(self, t):
-        return t['cls'] != -1 if self.count_unk else t['cls'] == 1
+        return True    # every tracked target is an object
 
     def in_any(self, t):
         return any(r.placed and point_in_poly(zone_quad(r), t['x'], t['y']) for r in self.roads)
@@ -1091,7 +1092,7 @@ class App:
         return any(r.placed and point_in_poly(road_poly(r.a, r.b, r.w), t['x'], t['y']) for r in self.roads)
 
     def speed_shown(self, t):
-        """Speed is only reported for a counted target (a person) that is on a road."""
+        """Speed is only reported for a counted target (an object) that is on a road."""
         return self.counts(t) and self.in_road(t)
 
     def zone_has_human(self, r):
@@ -1109,7 +1110,7 @@ class App:
         self.last = d
         if not d:
             self.tree.delete(*self.tree.get_children())
-            self.set_tile_det(False, 'NO HUMAN')
+            self.set_tile_det(False, 'NO OBJECT')
             self.tile['dir'][1].configure(text='-')
             self.tile['ang'][1].configure(text='-')
             self.tile['spd'][1].configure(text='-')
@@ -1126,7 +1127,7 @@ class App:
         hz = [t for t in d['t'] if self.counts(t) and self.in_any(t)]
         stale = d['age'] > 2000
         live = bool(hz)                                    # same instant check as the zone colour (no hold time)
-        self.set_tile_det(live, 'HUMAN DETECTED' if live else ('NO DATA' if stale and d['state'] == 'running' else 'NO HUMAN'))
+        self.set_tile_det(live, 'OBJECT DETECTED' if live else ('NO DATA' if stale and d['state'] == 'running' else 'NO OBJECT'))
         up = down = left = right = False
         for t in hz:
             if t['vy'] > 0.1:
@@ -1156,12 +1157,11 @@ class App:
             self.tree.delete(*gone)
         for row, t in enumerate(d['t']):              # update rows in place instead of rebuilding the table
             name = CLS[t['cls']]
-            ph = '-' if t['ph'] < 0 else '%.0f' % (t['ph'] * 100)
             values = (
                 t['id'], '%.2f' % t['x'], '%.2f' % t['y'], '%.2f' % math.hypot(t['x'], t['y']),
                 '%.1f' % t['kmh'] if self.speed_shown(t) else '-',
-                '%.2f' % t['vr'], ph,
-                '%+d (%d/5)' % (t['votes'], t['n']), name + (' \u2022 in zone' if self.in_any(t) else ''))
+                '%.2f' % t['vr'],
+                name + (' \u2022 in zone' if self.in_any(t) else ''))
             if self.tree.exists(ids[row]):
                 self.tree.item(ids[row], tags=(name,), values=values)
                 self.tree.move(ids[row], '', row)
@@ -1281,6 +1281,14 @@ class App:
         c = self.cv
         if not self.cw:
             c.delete('all')
+            return
+        if not self.connected:                                 # no ESP32: show only the message, no graph
+            c.delete('all')
+            self.grid_view = None                              # redraw the grid on the next connect
+            c.create_text(self.cw / 2, self.ch * 0.42, text='Connecting\u2026' if self.connecting else 'Not connected',
+                          fill='#c9d1d9', font=(FONT, 18, 'bold'))
+            c.create_text(self.cw / 2, self.ch * 0.42 + 28, fill='#6e7681', font=(FONT, 11),
+                          text='Waiting for the ESP32 to answer.' if self.connecting else 'Pick the COM port at the top and press Connect.')
             return
         view = (self.sc, self.cx, self.cy, self.flip, THEME['light'])
         if view != getattr(self, 'grid_view', None):
@@ -1448,6 +1456,8 @@ class App:
         return next((r for r in hit if r.id == self.sel), hit[-1] if hit else None)
 
     def on_press(self, e):
+        if not self.connected:                                 # the graph is hidden, so nothing to edit
+            return
         self.cv.focus_set()
         zi = self.hit_zone_handle(e)
         if zi >= 0:
@@ -1707,7 +1717,7 @@ class App:
             elif not self.last:
                 txt = 'placed'
             else:
-                txt = 'HUMAN' if on else 'clear'
+                txt = 'OBJECT' if on else 'clear'
             z['st'].configure(text=txt, text_color=YELLOW if on else MUT)
             if not r.placed and other:
                 z['add'].grid()

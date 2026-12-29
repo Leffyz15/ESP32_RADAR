@@ -7,17 +7,17 @@ V-LD3 Radar sensor --UART--> V-LD3 Radar host --USB cable--> Python desktop app 
                                             --Wi-Fi------> web page in a browser
 ```
 
-The ESP32 configures the radar, parses its data, classifies targets as human or not, applies the detection zones and drives three relays. The app and the web page show the live view, edit the zones and the radar config, and show the device log.
+The ESP32 configures the radar, parses its data, treats every tracked target as an object, applies the detection zones and drives three relays. The app and the web page show the live view, edit the zones and the radar config, and show the device log.
 
 ## Features
 
 - **Radar setup**: sends the radar config file at power-up and parses the TLV frames (target list and classifier output).
-- **Human classification by voting**: each target remembers its last 5 votes; a label is given after `VOTES_NEEDED` votes (default 2). With `COUNT_UNCLASSIFIED` on (the default), a target that has no label yet also counts as a detection.
+- **Object detection**: every target the radar tracks counts as an object, whatever the radar classifier says. This can include people, pets, vehicles and moving clutter.
 - **Roads and zones**: draw up to two roads, each with a detection zone inside it. Zones are stored in flash.
-- **Hold time**: `RELAY_HOLD_MS` keeps relays 1 and 2 on after a human leaves (default 0, release at once).
+- **Hold time**: `RELAY_HOLD_MS` keeps relays 1 and 2 on after an object leaves (default 0, release at once).
 - **3 relay outputs**:
-  - Relay 1: zone 1, on while a human is in the zone.
-  - Relay 2: zone 2, on while a human is in the zone.
+  - Relay 1: zone 1, on while an object is in the zone.
+  - Relay 2: zone 2, on while an object is in the zone.
   - Relay 3: fault, fail-safe. It is energised only while everything is healthy, so it also releases on power loss, reset, or when the radar stops sending data.
 - **Desktop app and web page**: live radar view, zone editor, relay status, radar config editor, device status and log, firmware flashing and Wi-Fi setup.
 
@@ -58,11 +58,11 @@ Set `RELAY_ACTIVE_LOW` if your relay board switches on with a LOW signal. Share 
 | `HOLD_MS` | `2000` | Hold time for the status LED and the `det` flag in live frames (not the relays) |
 | `STATUS_LED_PIN` | `-1` | GPIO for a detection LED (`-1` = none) |
 | `RELAY_ACTIVE_LOW` | `false` | `true` for relay modules that switch on with a LOW signal |
-| `RELAY_HOLD_MS` | `0` | Relays 1 and 2 stay on this long after the human leaves |
+| `RELAY_HOLD_MS` | `0` | Relays 1 and 2 stay on this long after the object leaves |
 | `FAULT_TIMEOUT_MS` | `3000` | No radar frame for this long = fault |
 | `FAST_FRAME_MS` | `0` | Shorter radar frame period in ms (`0` = use the config file as it is) |
-| `VOTES_NEEDED` | `2` | Votes (1 to 5) needed to call a target Human |
-| `COUNT_UNCLASSIFIED` | `true` | Also count targets the radar has not classified yet |
+| `VOTES_NEEDED` | `2` | Classifier votes (1 to 5); no effect on detection |
+| `COUNT_UNCLASSIFIED` | `true` | No effect on detection; all targets count |
 
 ## Web page (Wi-Fi)
 
@@ -88,7 +88,7 @@ python vld3_app.py --port COM5        # connect automatically
 
 Pages:
 
-- **Radar**: live view with human, non-human and unknown targets, detection / direction / angle / speed (km/h) tiles, a targets table (with speed in km/h), relay status, and radar control (Send config, Reset radar).
+- **Radar**: live view of objects (the graph is hidden while the ESP32 is not connected), detection / direction / angle / speed (km/h) tiles, a targets table (with speed in km/h), relay status, and radar control (Send config, Reset radar). Reset radar clears all objects and releases the zone relays; it needs the nRESET pin wired.
 - **Config**: load, edit, import, export, save and restore the default radar config. It can send the config to the radar right after saving.
 - **Device & log**: firmware build, chip, radar state, uptime, free memory, the ESP32 log, and a restart button.
 - **Flash firmware**: writes a compiled `.bin` to the ESP32 with esptool (in the Arduino IDE use *Sketch → Export Compiled Binary*; pick the `.ino.merged.bin`, address `0x0`). For the app-only `.ino.bin` use address `0x10000`. It disconnects first, shows progress and a log, and reconnects afterwards. If it cannot connect, hold BOOT, tap RESET, release BOOT and try again.

@@ -253,9 +253,8 @@ void handleFrame(const uint8_t* f, uint32_t total) {
       o.voteCnt = VOTE_SLOTS - empty;
     }
 
-    // what counts as a detection: a confirmed human, and (COUNT_UNCLASSIFIED) also a tracked target the
-    // radar has not classified yet. A target stops counting as soon as the votes say it is not human.
-    bool counted = (o.label == 1) || (COUNT_UNCLASSIFIED && o.label == 0);
+    // what counts as a detection: every tracked target
+    bool counted = true;   // every tracked target is an object, whatever the classifier says
 
     // inside a zone? (point in polygon on the floor plan)
     o.inZone = false;
@@ -536,7 +535,17 @@ void radarTask(void* arg) {
   static bool wasHealthy = false;
   delay(2500);                              // give the radar time to boot after power-up
   for (;;) {
-    if (reqReset) { reqReset = false; radarHardReset(); radarState = R_IDLE; }
+    if (reqReset) {
+      reqReset = false; radarHardReset(); radarState = R_IDLE;
+      xSemaphoreTake(mtx, portMAX_DELAY);          // forget all objects so the app's graph clears
+      uint32_t nextSeq = snap.seq + 1;             // a new seq sends the empty frame right away
+      memset(&snap, 0, sizeof snap);
+      snap.seq = nextSeq;
+      memset(tracks, 0, sizeof tracks);
+      lastHumanMs = 0;
+      for (int k = 0; k < NUM_ZONES; k++) lastZoneMs[k] = 0;
+      xSemaphoreGive(mtx);
+    }
     if (reqApply) {
       reqApply = false;
       if (sendConfig()) {

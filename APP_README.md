@@ -4,7 +4,8 @@ A Windows control panel for the V-LD3 Radar ESP32-S3 host. It connects over USB,
 
 ## Features
 
-- Live radar view with human, non-human and unknown targets
+- Live radar view of detected objects, shown while the ESP32 is connected
+- **Reset radar** clears all objects (needs the nRESET pin wired)
 - Road and zone editor with two zones
 - Detection, direction, angle and speed readouts
 - Relay status for Zone 1, Zone 2 and Fault
@@ -12,7 +13,7 @@ A Windows control panel for the V-LD3 Radar ESP32-S3 host. It connects over USB,
 - Device status and log
 - Firmware flashing from the app
 - Wi-Fi setup
-- Light and dark mode
+- Dark mode and a soft light mode
 
 ## Requirements
 
