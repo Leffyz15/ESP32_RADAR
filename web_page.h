@@ -68,7 +68,7 @@ progress{width:100%;height:10px;accent-color:#2f81f7}.kv{display:grid;grid-templ
 <p class="mut">In the Arduino IDE use Sketch &gt; Export Compiled Binary, then pick the file ending in .ino.bin (the app only, not .merged.bin). Keep this page open and the ESP32 powered until it finishes.</p>
 <div class="row"><input type="file" id="fwf" accept=".bin"></div>
 <div class="row"><button class="p" id="fwgo"><svg width="10" height="13" viewBox="0 0 10 14" fill="currentColor"><path d="M6 0 0 8h4l-1 6 7-9H6z"/></svg> Flash firmware</button><button class="bad" id="fwx" disabled>Cancel</button></div>
-<progress id="fwbar" max="100" value="0"></progress><p id="fwst" class="mut">Ready.</p><pre id="fwlog"></pre></section>
+<progress id="fwbar" max="100" value="0"></progress><p id="fwst" class="mut">Ready.</p><pre id="fwlog" hidden></pre></section>
 
 <section id="wifi" hidden>
 <div class="c"><h2>Access point (the ESP32's own network)</h2><p id="api">Not connected</p>

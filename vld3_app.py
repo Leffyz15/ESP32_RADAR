@@ -735,8 +735,7 @@ class App:
         self.fw_status = ctk.CTkLabel(c, text='Ready.', font=self.f_txt, text_color=MUT, anchor='w')
         self.fw_status.pack(fill='x', padx=14)
         self.fw_log = ctk.CTkTextbox(c, font=self.f_mono, fg_color=CARD2, text_color='#9fb3c8', border_width=1, border_color=LINE,
-                                     corner_radius=8, state='disabled')
-        self.fw_log.pack(fill='both', expand=True, padx=12, pady=(6, 12))
+                                     corner_radius=8, state='disabled')    # not packed: the flashing log is hidden
         self.root.after(100, self.fw_poll)
 
     def esptool_cmd(self):
@@ -880,7 +879,7 @@ class App:
                         if flash and self.fw_recon.get():
                             self.root.after(3500, self.fw_reconnect)
                     else:
-                        self.fw_msg(self.fw_hint or 'Failed. See the log below.', RED)
+                        self.fw_msg(self.fw_hint or 'Failed. Check the cable and COM port, then try again.', RED)
         except queue.Empty:
             pass
         self.root.after(100, self.fw_poll)

@@ -91,7 +91,7 @@ Pages:
 - **Radar**: live view of objects (the graph is hidden while the ESP32 is not connected), detection / direction / angle / speed (km/h) tiles, a targets table (with speed in km/h), relay status, and radar control (Send config, Reset radar). Reset radar clears all objects and releases the zone relays; it needs the nRESET pin wired.
 - **Config**: load, edit, import, export, save and restore the default radar config. It can send the config to the radar right after saving.
 - **Device & log**: firmware build, chip, radar state, uptime, free memory, the ESP32 log, and a restart button.
-- **Flash firmware**: writes a compiled `.bin` to the ESP32 with esptool (in the Arduino IDE use *Sketch → Export Compiled Binary*; pick the `.ino.merged.bin`, address `0x0`). For the app-only `.ino.bin` use address `0x10000`. It disconnects first, shows progress and a log, and reconnects afterwards. If it cannot connect, hold BOOT, tap RESET, release BOOT and try again.
+- **Flash firmware**: writes a compiled `.bin` to the ESP32 with esptool (in the Arduino IDE use *Sketch → Export Compiled Binary*; pick the `.ino.merged.bin`, address `0x0`). For the app-only `.ino.bin` use address `0x10000`. It disconnects first, shows progress, and reconnects afterwards. If it cannot connect, hold BOOT, tap RESET, release BOOT and try again.
 - **Wi-Fi**: access point name and password, router connection and network scan.
 
 The top bar has separate **Connect** and **Disconnect** buttons for the COM port.
