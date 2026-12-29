@@ -42,11 +42,11 @@ progress{width:100%;height:10px;accent-color:#2f81f7}.kv{display:grid;grid-templ
 <span class="end chip off" id="conn">offline</span><span class="chip off" id="state">radar: -</span><span class="chip err" id="fchip" hidden></span></div>
 
 <section id="radar"><div class="grid"><div>
-<div class="tiles"><div class="c" id="dett"><h2>Detection</h2><b id="det">NO HUMAN</b></div><div class="c"><h2>Direction</h2><b id="dir">-</b></div><div class="c"><h2>Angle</h2><b id="ang">-</b></div><div class="c"><h2>Speed</h2><b id="spd">-</b></div></div>
+<div class="tiles"><div class="c" id="dett"><h2>Detection</h2><b id="det">NO OBJECT</b></div><div class="c"><h2>Direction</h2><b id="dir">-</b></div><div class="c"><h2>Angle</h2><b id="ang">-</b></div><div class="c"><h2>Speed</h2><b id="spd">-</b></div></div>
 <div class="c" id="view"><canvas id="cv"></canvas><div class="row">
-<label style="color:#58a6ff"><input type="checkbox" id="v1" checked> Human</label><label style="color:#f0883e"><input type="checkbox" id="v-1" checked> Non-Human</label><label style="color:#db61a2"><input type="checkbox" id="v0" checked> Unknown</label>
+<label style="color:#58a6ff"><input type="checkbox" id="v1" checked> Object</label>
 <span class="end mut" id="info"></span><button id="fit">Fit</button><button id="zo">−</button><button id="zi">+</button></div></div>
-<div class="c x"><h2>Targets</h2><table><thead><tr><th>ID<th>X (m)<th>Y (m)<th>Dist (m)<th>Speed (km/h)<th>Radial (m/s)<th>Human %<th>Votes<th>Class</tr></thead><tbody id="tb"></tbody></table></div></div>
+<div class="c x"><h2>Targets</h2><table><thead><tr><th>ID<th>X (m)<th>Y (m)<th>Dist (m)<th>Speed (km/h)<th>Radial (m/s)<th>Class</tr></thead><tbody id="tb"></tbody></table></div></div>
 <div>
 <div class="c"><h2>Roads &amp; zones</h2><div id="zs"></div>
 <div class="two"><button class="p" id="bdraw">Draw road</button><button id="bzr">Reset zone</button><button id="bdel">Delete road</button><button class="bad" id="ball">Clear all</button></div>
@@ -78,7 +78,7 @@ progress{width:100%;height:10px;accent-color:#2f81f7}.kv{display:grid;grid-templ
 <div class="row"><button class="p" id="ss">Connect to router</button><button id="scan">Scan networks</button><button class="bad" id="forget">Forget router</button></div><p class="mut" id="wmsg"></p></div></section>
 </main>
 <script>
-const $=i=>document.getElementById(i),N={1:'Human','-1':'Non-Human',0:'Unknown'},C={1:'#58a6ff','-1':'#f0883e',0:'#db61a2'};
+const $=i=>document.getElementById(i),N={1:'Object','-1':'Object',0:'Object'},C={1:'#58a6ff','-1':'#58a6ff',0:'#58a6ff'};
 const MAXR=50,FITR=20,MINL=1,WDEF=3,WMIN=1,WMAX=12,MINZ=.5,hyp=Math.hypot;
 const mk=i=>({id:i,hidden:false,a:null,b:null,w:WDEF,s0:.1,s1:.9,u0:-.8,u1:.8});
 const roads=[mk(1),mk(2)];
@@ -127,7 +127,7 @@ const handleKeys=r=>{const p=partner(r),s=p?sideTo(r,p):0;return['a','b',...(s==
 function handles(r){const f=rframe(r.a,r.b,r.w),o=18/sc,m=mid(r),k=f.h+o;return{a:[r.a[0]-f.d[0]*o,r.a[1]-f.d[1]*o],b:[r.b[0]+f.d[0]*o,r.b[1]+f.d[1]*o],wl:[m[0]+f.n[0]*k,m[1]+f.n[1]*k],wr:[m[0]-f.n[0]*k,m[1]-f.n[1]*k]}}
 
 /* ---- live frame ---- */
-const counts=t=>last.cu?t.cls!=-1:t.cls==1;
+const counts=t=>true;
 const inAny=t=>roads.some(r=>r.a&&inPoly(zoneQuad(r),t.x,t.y));
 const speedShown=t=>counts(t)&&roads.some(r=>r.a&&inPoly(roadPoly(r.a,r.b,r.w),t.x,t.y));
 const zoneHuman=r=>!!last&&!!r.a&&last.t.some(t=>counts(t)&&inPoly(zoneQuad(r),t.x,t.y));
@@ -137,14 +137,14 @@ if(d){d.t.forEach(t=>{const raw=hyp(t.vx||0,t.vy||0),o=spd[t.id];let v=o===undef
 chip('state','radar: '+d.state,{running:'ok',configuring:'warn',error:'err',stopped:'warn'}[d.state])}
 spd=seen;
 const h=d?d.t.filter(t=>counts(t)&&inAny(t)):[];
-$('det').textContent=h.length?'HUMAN DETECTED':d&&d.age>2000&&d.state=='running'?'NO DATA':'NO HUMAN';$('dett').className='c'+(h.length?' live':'');
+$('det').textContent=h.length?'OBJECT DETECTED':d&&d.age>2000&&d.state=='running'?'NO DATA':'NO OBJECT';$('dett').className='c'+(h.length?' live':'');
 const up=h.some(t=>t.vy>.1),dn=h.some(t=>t.vy<-.1);
 $('dir').textContent=!h.length?'-':up&&dn?'Both':up?'Moving away':dn?'Approaching':'Still';
 let a='-';if(h.length){if(h.some(t=>azim(t)<0)&&h.some(t=>azim(t)>=0))a='Left + Right';else{const v=azim(h.reduce((p,q)=>hyp(p.x,p.y)<=hyp(q.x,q.y)?p:q));a=Math.abs(v)<5?'Center':(v<0?'Left ':'Right ')+Math.trunc(Math.abs(v))+'°'}}
 $('ang').textContent=a;
 const sp=d?d.t.filter(speedShown):[];$('spd').textContent=sp.length?Math.max(...sp.map(t=>t.kmh)).toFixed(1)+' km/h':'-';
 $('info').textContent=d?'frame '+d.f+' · '+d.pts+' points':'';
-$('tb').innerHTML=d?d.t.map(t=>'<tr style="color:'+C[t.cls]+'"><td>'+[t.id,t.x.toFixed(2),t.y.toFixed(2),hyp(t.x,t.y).toFixed(2),speedShown(t)?t.kmh.toFixed(1):'-',t.vr.toFixed(2),t.ph<0?'-':Math.round(t.ph*100),(t.votes<0?'':'+')+t.votes+' ('+t.n+'/5)',N[t.cls]+(inAny(t)?' • in zone':'')].join('<td>')).join(''):'';
+$('tb').innerHTML=d?d.t.map(t=>'<tr style="color:'+C[t.cls]+'"><td>'+[t.id,t.x.toFixed(2),t.y.toFixed(2),hyp(t.x,t.y).toFixed(2),speedShown(t)?t.kmh.toFixed(1):'-',t.vr.toFixed(2),N[t.cls]+(inAny(t)?' • in zone':'')].join('<td>')).join(''):'';
 relays(d);rows();draw()}
 function relays(d){$('rl').innerHTML=['Relay 1 · Zone 1','Relay 2 · Zone 2','Relay 3 · Fault'].map((n,i)=>{const v=d&&d.rl[i],col=!d?'':v?'#3fb950':i==2?'#f85149':'';
 const t=!d?'-':i<2?(v?'ON':'OFF'):(v?'OK':'FAULT');return'<div class="row rr"><i class="led" style="background:'+col+'"></i>'+n+'<b style="color:'+col+'">'+t+'</b></div>'}).join('');
@@ -164,6 +164,8 @@ function dot(p,r,fill,stroke,w,dash){g.beginPath();g.arc(p[0],p[1],r,0,7);paint(
 function box(p,fill,stroke){g.beginPath();g.rect(p[0]-6,p[1]-6,12,12);paint(fill,stroke,2)}
 function text(s,x,y,col,font,al){g.fillStyle=col;g.font=font||'11px sans-serif';g.textAlign=al||'left';g.fillText(s,x,y)}
 function draw(){if(!cw)return;g.clearRect(0,0,cw,ch);
+if(!on){const m=ws?['Connecting…','Waiting for the ESP32 to answer.']:['Not connected','Press Connect.'];
+text(m[0],cw/2,ch*.42,'#c9d1d9','bold 22px sans-serif','center');text(m[1],cw/2,ch*.42+28,'#6e7681','13px sans-serif','center');return}
 const step=[.5,1,2,5,10,20].find(v=>v*sc>=60)||20;
 for(let r=step;r<=MAXR+1e-6;r+=step){g.beginPath();g.arc(cx,cy,r*sc,Math.PI,2*Math.PI);paint(null,'#1c2430');text(r+' m',cx+6,cy-r*sc-3,'#4d5a6b')}
 for(let a=-90;a<=90;a+=30){const q=a*Math.PI/180,s=Math.sin(q),c=Math.cos(q);path([[cx,cy],[cx+MAXR*s*sc,cy-MAXR*c*sc]]);paint(null,'#1c2430');
@@ -172,7 +174,7 @@ const vis=roads.filter(r=>r.a&&!r.hidden);
 vis.forEach(r=>{path(roadPoly(r.a,r.b,r.w).map(S),1);paint('#111c2b',r.id==sel?'#58a6ff':'#3d4b5e',r.id==sel?2:1,[7,4])});
 vis.forEach(r=>{const hum=zoneHuman(r),s=r.id==sel,q=zoneQuad(r);path(q.map(S),1);paint(hum?'#3d3410':'#12281c',hum?'#e3b341':s?'#3fb950':'#2c6b44',s||hum?2.5:1.5);
 const p=S([q.reduce((t,v)=>t+v[0],0)/4,q.reduce((t,v)=>t+v[1],0)/4]);text('ZONE '+r.id,p[0],p[1]+4,hum?'#e3b341':'#4f9a6c','bold 12px sans-serif','center')});
-if(last)last.t.forEach(t=>{if(!$('v'+t.cls).checked||t.y<0||hyp(t.x,t.y)>MAXR)return;const p=S([t.x,t.y]),col=C[t.cls];
+if(last)last.t.forEach(t=>{if(!$('v1').checked||t.y<0||hyp(t.x,t.y)>MAXR)return;const p=S([t.x,t.y]),col=C[t.cls];
 dot(p,13,null,col,1,[2,3]);dot(p,7,col,inAny(t)?'#fff':col,2);text(t.id+(speedShown(t)?'  '+t.kmh.toFixed(0)+' km/h':''),p[0]+17,p[1]+3,'#c9d1d9','bold 12px sans-serif')});
 if(line){const[a,b]=line;if(hyp(b[0]-a[0],b[1]-a[1])>.05){path(roadPoly(a,b,WDEF).map(S),1);paint('#111c2b')}
 path([S(a),S(b)]);paint(null,'#2f81f7',2,[6,4]);dot(S(a),6,'#e3b341','#000');dot(S(b),6,'#e3b341','#000')}
@@ -195,7 +197,7 @@ function hitRoadHandle(p){const r=selRoad();if(!r||!r.a||r.hidden)return null;co
 function roadAt(p){const[x,y]=raw(p),hit=roads.filter(r=>r.a&&!r.hidden&&inPoly(roadPoly(r.a,r.b,r.w),x,y));return hit.find(r=>r.id==sel)||hit[hit.length-1]}
 function select(i){sel=i;rows();ui();draw()}
 const fingers=new Map();let pinch=0;
-cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const p=pos(e);fingers.set(e.pointerId,p);
+cv.onpointerdown=e=>{if(!on)return;cv.setPointerCapture(e.pointerId);const p=pos(e);fingers.set(e.pointerId,p);
 if(fingers.size>1){line=null;drag=null;const[a,b]=[...fingers.values()];pinch=hyp(a[0]-b[0],a[1]-b[1]);draw();return}
 const zi=hitZone(p);if(zi>=0){const r=selRoad();drag={kind:'zone',r,zi,init:[r.s0,r.s1,r.u0,r.u1]};return}
 const k=hitRoadHandle(p);if(k){const r=selRoad();drag={kind:'rh',r,k,p:partner(r),init:[r.a,r.b,r.w],p0:raw(p)};return}
@@ -229,7 +231,7 @@ else if(d.kind=='pan'&&!d.moved&&sel!==null)select(null);
 rows();draw()};
 cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(...pos(e),e.deltaY<0?1.15:1/1.15)},{passive:false});
 cv.ondblclick=fit;$('fit').onclick=fit;$('zi').onclick=()=>zoomAt(cw/2,ch/2,1.4);$('zo').onclick=()=>zoomAt(cw/2,ch/2,1/1.4);
-['v1','v-1','v0'].forEach(i=>$(i).onchange=draw);
+$('v1').onchange=draw;
 addEventListener('keydown',e=>{if(e.key!='Escape')return;if(line){line=null;drag=null}else if(drawMode)drawMode=false;else if(sel!==null)return select(null);ui();hint();draw()});
 
 /* ---- roads panel ---- */
@@ -253,7 +255,7 @@ if(!e){e=document.createElement('div');e.id='z'+r.id;e.innerHTML='<span>Road '+r
 e.onclick=()=>select(r.id);const[add,hide]=e.querySelectorAll('button');add.onclick=v=>{v.stopPropagation();addRoad()};hide.onclick=v=>{v.stopPropagation();r.hidden=!r.hidden;rows();draw()};$('zs').append(e)}
 const hit=!!last&&!!r.a&&!!last.z[r.id-1],other=roads.some(q=>q!==r&&q.a),[,st,add,hide]=e.children;
 e.className='zr'+(r.id==sel?' sel':'')+(hit?' hit':'');
-st.textContent=!r.a?(other?'not added':'not drawn'):!last?'placed':hit?'HUMAN':'clear';st.style.color=hit?'#e3b341':'';
+st.textContent=!r.a?(other?'not added':'not drawn'):!last?'placed':hit?'OBJECT':'clear';st.style.color=hit?'#e3b341':'';
 add.hidden=!!r.a||!other;hide.hidden=!r.a;hide.textContent=r.hidden?'Show':'Hide'})}
 function ui(){const r=selRoad(),has=!!(r&&r.a),n=roads.filter(q=>q.a).length;
 $('bdraw').textContent=n?'+ Add road':drawMode?'Cancel drawing':'Draw road';$('bdraw').disabled=n>=2;
@@ -330,7 +332,7 @@ document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>document.querySel
 setInterval(()=>{if(on){status();wifiGet();zonesGet()}if(ws&&Date.now()-rxAt>8000)drop()},3000);
 relays(null);rows();ui();hint();buttons();connect();
 // light / dark theme
-const LIGHT=Object.fromEntries(('010409:eaeef2 0a0e14:ffffff 0d1117:f6f8fa 161b22:ffffff 30363d:d0d7de 21262d:eaeef2 1f2a3a:ddf4ff 10233a:ddf4ff 10261a:dafbe1 111c2b:e7f0fa 12281c:dafbe1 12301c:dafbe1 1c2430:d8dee4 2b2608:fff8c5 3a2f0b:fff8c5 3a4452:c8d1da 3d1418:ffebe9 3d3410:fff1b8 3d4b5e:8c959f 484f58:8c959f 4d5a6b:57606a 8b949e:57606a e6edf3:1f2328 c9d1d9:24292f 9fb3c8:424a53 a5d6ff:0a3069 3fb950:1a7f37 e3b341:9a6700 f85149:cf222e ff7b72:cf222e').split(' ').map(p=>p.split(':').map(c=>'#'+c)));
+const LIGHT=Object.fromEntries(('010409:c9ced6 0a0e14:e3e6ea 0d1117:d5d9df 161b22:e0e3e7 30363d:b4bbc4 21262d:cdd2d9 1f2a3a:c6d9ea 10233a:c6d9ea 10261a:c7e0cd 111c2b:d0dae6 12281c:c7e0cd 12301c:c7e0cd 1c2430:c2c8d0 2b2608:e9e0ad 3a2f0b:e9e0ad 3a4452:afb7c1 3d1418:e9d0ce 3d3410:e6d797 3d4b5e:7d8690 484f58:7d8690 4d5a6b:4c555f 8b949e:47505a e6edf3:1f2328 c9d1d9:24292f 9fb3c8:3a424b a5d6ff:0a3069 3fb950:12662b e3b341:754e00 f85149:b01b25 ff7b72:b01b25').split(' ').map(p=>p.split(':').map(c=>'#'+c)));
 const sheet=document.querySelector('style'),darkCss=sheet.textContent;let isLight=false;
 for(const k of['fillStyle','strokeStyle']){const P=CanvasRenderingContext2D.prototype,d=Object.getOwnPropertyDescriptor(P,k);
 Object.defineProperty(P,k,{configurable:true,get:d.get,set(v){d.set.call(this,isLight&&LIGHT[v]||v)}})}
