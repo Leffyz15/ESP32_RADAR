@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-V-LD3 Radar - desktop control app (USB cable, no Wi-Fi).
+V-LD3 Radar - desktop control app (USB cable or Wi-Fi).
 
 Install:   pip install pyserial customtkinter
 Run:       python vld3_app.py            (or: python vld3_app.py --port COM5 --baud 460800)
@@ -10,6 +10,10 @@ enable Tools > "USB CDC On Boot" in the Arduino IDE. Close the Arduino Serial Mo
 only one program can use the COM port.
 """
 import argparse
+import base64
+import select
+import socket
+import time
 import json
 import math
 import os
@@ -133,6 +137,94 @@ def unesc(s):
     return ''.join(out)
 
 
+AP_IP = '192.168.4.1'                                          # the ESP32's address on its own access point
+DEVICE = 'V-LD3'                                               # the ESP32's network name (MDNS_NAME in config.h)
+
+
+class WsPort:
+    """WebSocket to the ESP32 (ws://host/ws) that behaves like a serial port, so Link can use either one."""
+
+    def __init__(self, host):
+        host = host.strip().split('://')[-1].split('/')[0]
+        name, _, port = host.partition(':')
+        full = name if '.' in name else name + '.local'        # "V-LD3" means V-LD3.local
+        try:
+            self.sock = socket.create_connection((full, int(port or 80)), timeout=4)
+        except OSError:
+            if name.lower() != DEVICE.lower():
+                raise
+            self.sock = socket.create_connection((AP_IP, int(port or 80)), timeout=4)   # name not found: try the access point
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.sock.sendall(('GET /ws HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
+                           'Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n' % (host, key)).encode())
+        head = b''
+        while b'\r\n\r\n' not in head:
+            d = self.sock.recv(1024)
+            if not d:
+                raise OSError('The ESP32 closed the connection')
+            head += d
+        head, self.raw = head.split(b'\r\n\r\n', 1)
+        if b' 101 ' not in head.split(b'\r\n')[0]:
+            raise OSError('No radar WebSocket at this address')
+        self.out, self.text, self.msg = b'', b'', b''
+        self.lock = threading.Lock()
+        self.seen = time.monotonic()
+        self.in_waiting = 4096
+
+    def _frame(self, op, data):                                # client frames must be masked
+        n, mask = len(data), os.urandom(4)
+        head = bytes([0x80 | op])
+        head += bytes([0x80 | n]) if n < 126 else bytes([0xFE]) + n.to_bytes(2, 'big')
+        with self.lock:
+            self.sock.sendall(head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+
+    def _parse(self):
+        while len(self.raw) >= 2:
+            b0, n, i = self.raw[0], self.raw[1] & 0x7F, 2
+            if n > 125:
+                i = 4 if n == 126 else 10
+                if len(self.raw) < i:
+                    return
+                n = int.from_bytes(self.raw[2:i], 'big')
+            if len(self.raw) < i + n:
+                return
+            data, self.raw = self.raw[i:i + n], self.raw[i + n:]
+            op = b0 & 0x0F
+            if op == 8:
+                raise OSError('The ESP32 closed the connection')
+            if op == 9:
+                self._frame(10, data)
+            elif op in (0, 1):
+                self.msg += data
+                if b0 & 0x80:                                  # message complete: hand it on as one line
+                    self.text += self.msg.rstrip(b'\n') + b'\n'
+                    self.msg = b''
+
+    def read(self, n):
+        self._parse()
+        if not self.text and select.select([self.sock], [], [], 0.05)[0]:
+            d = self.sock.recv(4096)
+            if not d:
+                raise OSError('The ESP32 closed the connection')
+            self.raw += d
+            self.seen = time.monotonic()
+            self._parse()
+        if time.monotonic() - self.seen > 8:                   # the ESP32 sends at least one frame a second
+            raise OSError('No data from the ESP32 over Wi-Fi')
+        d, self.text = self.text[:n], self.text[n:]
+        return d
+
+    def write(self, data):
+        self.out += data
+
+    def flush(self):                                           # one command = one WebSocket message
+        data, self.out = self.out.rstrip(b'\n'), b''
+        self._frame(1, data)
+
+    def close(self):
+        self.sock.close()
+
+
 class Link:
     """Serial link: a reader thread turns incoming bytes into lines and puts them in a queue."""
 
@@ -148,6 +240,11 @@ class Link:
         s.rts = False
         s.open()
         self.ser, self.stop = s, False
+        self.rx_bytes, self.preview = 0, ''
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def open_wifi(self, host):
+        self.ser, self.stop = WsPort(host), False
         self.rx_bytes, self.preview = 0, ''
         threading.Thread(target=self._read, daemon=True).start()
 
@@ -308,6 +405,8 @@ class App:
         self.build_ui()
         self.refresh_ports()
         if port:
+            self.mode_var.set('USB')
+            self.set_mode()
             self.port_var.set(port)
         if baud != DEFAULT_BAUD or 'baud' not in self.set:
             self.baud_var.set(str(baud))
@@ -335,7 +434,8 @@ class App:
     def save_settings(self):
         try:
             with open(SETTINGS, 'w') as f:
-                json.dump({'light': THEME['light'], 'port': self.port_var.get().split(' - ')[0].strip(), 'baud': self.baud_var.get()}, f)
+                json.dump({'light': THEME['light'], 'port': self.port_var.get().split(' - ')[0].strip(), 'baud': self.baud_var.get(),
+                           'mode': self.mode_var.get(), 'host': self.host_var.get().strip()}, f)
         except Exception:
             pass
 
@@ -398,7 +498,7 @@ class App:
                               hover_color=BTN, text_color=MUT, font=self.f_txt, command=lambda k=key: self.show(k))
             b.pack(fill='x', padx=12, pady=2)
             self.nav[key] = b
-        ctk.CTkLabel(side, text='USB serial link\nDeveloped by Leffyz15', font=self.f_sm, text_color='#484f58', justify='left').pack(
+        ctk.CTkLabel(side, text='USB or Wi-Fi link\nDeveloped by Leffyz15', font=self.f_sm, text_color='#484f58', justify='left').pack(
             side='bottom', anchor='w', padx=22, pady=18)
         THEME['light'] = bool(self.set.get('light'))
         ctk.set_appearance_mode('light' if THEME['light'] else 'dark')
@@ -415,20 +515,29 @@ class App:
         top.grid(row=0, column=0, sticky='ew', padx=16, pady=(14, 8))
         self.port_var = tk.StringVar(value=self.set.get('port', ''))
         self.baud_var = tk.StringVar(value=str(self.set.get('baud', DEFAULT_BAUD)))
-        ctk.CTkLabel(top, text='Port', font=self.f_sm, text_color=MUT).pack(side='left', padx=(14, 6), pady=10)
-        self.port_cb = ctk.CTkComboBox(top, variable=self.port_var, width=300, height=32, font=self.f_txt, values=[''],
+        self.mode_var = tk.StringVar(value=self.set.get('mode', 'USB'))
+        saved = self.set.get('host', DEVICE)
+        self.host_var = tk.StringVar(value=DEVICE if saved == AP_IP else saved)
+        ctk.CTkSegmentedButton(top, values=['USB', 'Wi-Fi'], variable=self.mode_var, command=self.set_mode, height=32,
+                               font=self.f_txt).pack(side='left', padx=(14, 0), pady=10)
+        self.port_lbl = ctk.CTkLabel(top, text='Port', font=self.f_sm, text_color=MUT)
+        self.port_lbl.pack(side='left', padx=(12, 6), pady=10)
+        self.port_cb = ctk.CTkComboBox(top, variable=self.port_var, width=240, height=32, font=self.f_txt, values=[''],
                                        fg_color=CARD2, border_color=LINE, button_color=BTN, button_hover_color=BTN_H,
                                        dropdown_fg_color=CARD, dropdown_font=self.f_txt)
         self.port_cb.pack(side='left')
         self.btn(top, '\u27f3', self.refresh_ports, 'default', width=36).pack(side='left', padx=6)
         ctk.CTkLabel(top, text='Baud', font=self.f_sm, text_color=MUT).pack(side='left', padx=(8, 6))
-        ctk.CTkEntry(top, textvariable=self.baud_var, width=84, height=32, font=self.f_txt, fg_color=CARD2,
-                     border_color=LINE).pack(side='left')
+        self.baud_entry = ctk.CTkEntry(top, textvariable=self.baud_var, width=84, height=32, font=self.f_txt, fg_color=CARD2,
+                                       border_color=LINE)
+        self.baud_entry.pack(side='left')
         self.conn_btn = self.btn(top, 'Connect', self.toggle_connect, 'primary', width=110)
         self.conn_btn.pack(side='left', padx=(12, 6))
         self.disc_btn = self.btn(top, 'Disconnect', self.disconnect, 'danger', width=110)
         self.disc_btn.pack(side='left')
         self.disc_btn.configure(state='disabled')
+        if self.mode_var.get() == 'Wi-Fi':
+            self.set_mode()
         self.fault_lbl = self.chip(top)
         self.state_lbl = self.chip(top)
         self.conn_lbl = self.chip(top)
@@ -672,7 +781,7 @@ class App:
 
     def wifi_save(self, cmd, name, password):
         if not self.connected:
-            messagebox.showwarning('Wi-Fi', 'Connect to the ESP32 over USB first.')
+            messagebox.showwarning('Wi-Fi', 'Connect to the ESP32 first.')
             return
         self.req(cmd, name.get() + '\n' + password.get(), cb=lambda m: self.wifi_msg.configure(text=m),
                  err=lambda m: messagebox.showerror('Wi-Fi', m))
@@ -889,9 +998,22 @@ class App:
         if not self.connected and not self.connecting:
             self.toggle_connect()
 
+    def set_mode(self, _=None):
+        if self.connected or self.connecting:
+            self.disconnect()
+        if self.mode_var.get() == 'Wi-Fi':
+            self.port_lbl.configure(text='Device')
+            self.port_cb.configure(variable=self.host_var, values=[DEVICE, AP_IP])
+            self.baud_entry.configure(state='disabled')
+        else:
+            self.port_lbl.configure(text='Port')
+            self.port_cb.configure(variable=self.port_var)
+            self.baud_entry.configure(state='normal')
+            self.refresh_ports()
+
     def refresh_ports(self):
         ps = ['%s - %s' % (p.device, p.description) for p in list_ports.comports()]
-        self.port_cb.configure(values=ps or [''])
+        self.port_cb.configure(values=[DEVICE, AP_IP] if self.mode_var.get() == 'Wi-Fi' else ps or [''])
         cur = self.port_var.get().split(' - ')[0]
         match = next((p for p in ps if p.split(' - ')[0] == cur), None)
         if match:
@@ -914,10 +1036,16 @@ class App:
             return
         port = self.port_var.get().split(' - ')[0].strip()
         try:
-            baud = int(self.baud_var.get())
-            self.link.open(port, baud)
+            if self.mode_var.get() == 'Wi-Fi':
+                self.link.open_wifi(self.host_var.get())
+            else:
+                self.link.open(port, int(self.baud_var.get()))
         except Exception as e:
-            messagebox.showerror('Connect', 'Cannot open %s:\n%s\n\nIs the Arduino Serial Monitor still open?' % (port, e))
+            if self.mode_var.get() == 'Wi-Fi':
+                messagebox.showerror('Connect', 'Cannot reach the ESP32 at %s:\n%s\n\nCheck that this computer is on the '
+                                     'ESP32 access point or the same router.' % (self.host_var.get(), e))
+            else:
+                messagebox.showerror('Connect', 'Cannot open %s:\n%s\n\nIs the Arduino Serial Monitor still open?' % (port, e))
             return
         self.save_settings()
         self.connecting, self.hello_n = True, 0
@@ -930,7 +1058,7 @@ class App:
         if not self.connecting:
             return
         self.hello_n += 1
-        if self.hello_n == 6 and self.link.rx_bytes == 0:
+        if self.hello_n == 6 and self.link.rx_bytes == 0 and self.mode_var.get() == 'USB':
             self.log('No answer yet: retrying with DTR on (native USB boards often need it)')
             self.retry_dtr()
         if self.hello_n > 12:

@@ -1,6 +1,6 @@
 # V-LD3 Radar - Desktop App
 
-A Windows control panel for the V-LD3 Radar ESP32-S3 host. It connects over USB, shows live radar targets and lets you set up detection zones and relays.
+A Windows control panel for the V-LD3 Radar ESP32-S3 host. It connects over USB or Wi-Fi, shows live radar targets and lets you set up detection zones and relays.
 
 ## Features
 
@@ -13,6 +13,7 @@ A Windows control panel for the V-LD3 Radar ESP32-S3 host. It connects over USB,
 - Device status and log
 - Firmware flashing from the app
 - Wi-Fi setup
+- Connect without a cable over Wi-Fi
 - Dark mode and a soft light mode
 
 ## Requirements
@@ -20,7 +21,7 @@ A Windows control panel for the V-LD3 Radar ESP32-S3 host. It connects over USB,
 - Windows PC
 - ESP32-S3 running the V-LD3 Radar firmware
 - V-LD3 Radar sensor wired to the ESP32-S3
-- USB data cable
+- USB data cable (for flashing and first setup; Wi-Fi works without it afterwards)
 
 ## Getting started
 
@@ -30,6 +31,12 @@ A Windows control panel for the V-LD3 Radar ESP32-S3 host. It connects over USB,
 4. Run the app, choose the COM port and click **Connect**.
 
 No Python installation is needed. Windows may warn that the publisher is unknown because the app isn't code-signed.
+
+### Connect over Wi-Fi
+
+1. Join the ESP32's Wi-Fi network, or connect your PC to the same router as the ESP32.
+2. In the app, select **Wi-Fi** in the top bar.
+3. Keep the device name `V-LD3` (or enter the ESP32's IP address) and click **Connect**.
 
 ## Setting up zones
 

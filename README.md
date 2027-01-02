@@ -1,6 +1,6 @@
 # V-LD3 Radar Host
 
-**V-LD3 Radar** is a 60 GHz radar host, controlled from a **Python desktop app over a USB cable** or from a **web page over Wi-Fi**.
+**V-LD3 Radar** is a 60 GHz radar host, controlled from a **Python desktop app over USB or Wi-Fi** or from a **web page over Wi-Fi**.
 
 ```
 V-LD3 Radar sensor --UART--> V-LD3 Radar host --USB cable--> Python desktop app (vld3_app.py)
@@ -94,7 +94,7 @@ Pages:
 - **Flash firmware**: writes a compiled `.bin` to the ESP32 with esptool (in the Arduino IDE use *Sketch → Export Compiled Binary*; pick the `.ino.merged.bin`, address `0x0`). For the app-only `.ino.bin` use address `0x10000`. It disconnects first, shows progress, and reconnects afterwards. If it cannot connect, hold BOOT, tap RESET, release BOOT and try again.
 - **Wi-Fi**: access point name and password, router connection and network scan.
 
-The top bar has separate **Connect** and **Disconnect** buttons for the COM port.
+The top bar has a **USB / Wi-Fi** switch and separate **Connect** and **Disconnect** buttons. For Wi-Fi, join the ESP32's access point (or the same router), choose **Wi-Fi**, enter the device name `V-LD3` (or the ESP32's IP address) and connect. Flashing from the desktop app still needs the USB cable.
 
 To draw a road: press *Draw road* and drag one line on the radar view. A road with its zone appears. Use *+ Add* for the second road beside it. Drag the road to move it, the blue handles to change length and width, and the white squares to resize the zone.
 
@@ -115,7 +115,7 @@ ESP32 -> app :  @<id> ok <payload>\n     or     @<id> err <message>\n
 
 In arguments and payloads a backslash is sent as `\\` and a newline as `\n`.
 
-Commands: `hello`, `ping`, `bye`, `status`, `zones.get`, `zones.set`, `cfg.get`, `cfg.set`, `cfg.default`, `apply`, `start`, `stop`, `reset`, `restart`, `wifi.get`, `wifi.scan`, `wifi.sta`, `wifi.ap`, `wifi.forget`. A Wi-Fi scan result arrives as `S <json>`. The web page sends the same commands over a WebSocket at `/ws`.
+Commands: `hello`, `ping`, `bye`, `status`, `zones.get`, `zones.set`, `cfg.get`, `cfg.set`, `cfg.default`, `apply`, `start`, `stop`, `reset`, `restart`, `wifi.get`, `wifi.scan`, `wifi.sta`, `wifi.ap`, `wifi.forget`. A Wi-Fi scan result arrives as `S <json>`. The web page and the desktop app in Wi-Fi mode send the same commands over a WebSocket at `/ws`.
 
 Send `hello` first, then any command (normally `ping`) at least every 6 seconds. Frames and logs only stream while an app is attached.
 
